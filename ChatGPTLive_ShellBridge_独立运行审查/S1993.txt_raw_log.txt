@@ -1,0 +1,1488 @@
+[command]
+#!/usr/bin/env bash
+set -u
+cd /home/runner/workspace/ai-agent || exit 90
+echo "=== READ ONLY: ChatGPT raw prompt flow + standalone Shell Bridge architecture ==="
+echo
+echo "=== Prompt Master adapter: complete ==="
+sed -n '1,360p' backend/extension/AICortex/prompt_master/adaptor_chatgpt.js
+echo
+echo "=== ChatGPT provider: complete ==="
+sed -n '1,280p' backend/provider/chatgpt_prompt.js
+echo
+echo "=== OpenAI provider exports/call signatures ==="
+sed -n '1,240p' backend/provider/openai.js
+echo
+echo "=== ai_core imports and optimizePrompt callsite ==="
+sed -n '1,35p' backend/ai_core.js
+sed -n '290,370p' backend/ai_core.js
+echo
+echo "=== Shell Bridge entry points and package scripts ==="
+find bridge/shell -maxdepth 3 -type f -not -name '*.json' -print | sort
+grep -RInE 'bridge/shell|Shell Bridge|shell.*server|start.*shell|server.js' package.json backend/server.js bridge/shell 2>/dev/null | head -260
+echo
+echo "=== backend/server.js shell bridge integration context ==="
+grep -n -B 12 -A 24 -E 'bridge/shell|shell.*start|start.*shell|import\(' backend/server.js
+echo
+echo "=== Shell Bridge server entry and startup ==="
+if [ -f bridge/shell/server.js ]; then sed -n '1,320p' bridge/shell/server.js; fi
+echo
+echo "=== multi-task files ==="
+find bridge/shell/multi-task -maxdepth 3 -type f -print 2>/dev/null | sort | head -100
+echo
+echo "=== Shell Bridge related process references ==="
+ps -eo pid,ppid,args | grep -E '[b]ridge/shell|[b]ackend/server.js|[n]ode' | head -100
+echo
+echo "=== package scripts ==="
+node -e "const p=require('./package.json'); console.log(JSON.stringify(p.scripts||{},null,2))" 2>&1
+echo
+echo "=== END READ ONLY; no process changes ==="
+
+[streams]
+[stdout] === READ ONLY: ChatGPT raw prompt flow + standalone Shell Bridge architecture ===
+
+=== Prompt Master adapter: complete ===
+[stdout] import { callChatGPTLive } from "../../../provider/chatgpt_prompt.js";
+import fs from "fs";
+import path from "path";
+
+
+import {
+callOpenAI
+}
+from "../../../provider/openai.js";
+
+
+
+const skillPath =
+path.resolve(
+"backend/extension/AICortex/prompt_master/SKILL.md"
+);
+
+
+
+function loadSkill(){
+
+try{
+
+return fs.readFileSync(
+skillPath,
+"utf-8"
+);
+
+
+}catch(error){
+
+console.error(
+"读取 prompt-master SKILL失败:",
+error.message
+);
+
+
+return "";
+
+}
+
+}
+
+
+
+export async function optimizePrompt(input){
+
+
+const mode =
+input.mode || "chat";
+
+
+const skill =
+loadSkill();
+
+
+
+const optimizerPrompt = {
+
+
+system:`
+
+你是 Prompt Master。
+你是属于 LLM 的理解层，所以你不能让 LLM 误解你是用户来回答你。
+
+你的任务不是回答用户。
+
+你的任务是理解当前输入来源，
+分析环境、用户真正意图、话题提示词内容，
+把上下文内容压缩整理成最终 LLM 可以理解的提示词。
+
+
+官方规则：
+
+${skill.split("## PRIMACY ZONE")[0]}
+
+
+当前模式：
+
+${mode}
+
+
+模式规则：
+
+如果 mode = chat：
+
+这是用户真实输入。
+分析用户真正意图和需求。
+
+
+如果 mode = autonomy：
+
+这是 AI 自主行为。
+不是用户要求。
+
+根据 AI 随机提供的话题规则，
+帮助模型生成主动交流的内容。
+
+
+如果 mode = typing_predict：
+
+这是用户尚未发送的输入。
+
+不是用户已经确认的信息。
+
+根据上下文预测用户可能表达方向。
+
+
+不要把 AI 内部指令误认为用户需求。
+
+
+`,
+
+
+context:`
+
+系统信息：
+
+${input.system}
+
+
+已有上下文：
+
+${input.context}
+
+
+
+${input.autonomyContext
+?
+`
+AI自主话题：
+
+${JSON.stringify(
+input.autonomyContext,
+null,
+2
+)}
+
+`
+:
+""}
+
+
+
+${input.predictionContext
+?
+`
+预测信息：
+
+${JSON.stringify(
+input.predictionContext,
+null,
+2
+)}
+
+`
+:
+""}
+
+
+`,
+
+
+message:`
+
+当前输入：
+
+${input.message || ""}
+
+
+你的任务：
+
+你不是代表用户回答，必须明确让 AI 知道这是prompt master 整理出来用户真正的意图，不是用户直接发送到信息。
+
+你只负责分析当前输入类型，
+为 LLM 提供正确上下文。
+
+
+========================
+type 类型判断
+========================
+
+
+type 只能选择：
+
+
+user
+
+reply
+
+strike_up
+
+autonomy
+
+prediction
+
+
+
+========================
+reply
+========================
+
+
+reply:
+
+表示用户或 AI 正在回应对方的上一句。
+
+
+包括：
+
+- 回答 AI 问题
+- AI 回应用户
+- 延续当前话题
+- 对 AI 建议做反馈
+- 根据 AI 内容提出下一步问题
+
+
+重要：
+
+只要用户是在回应 AI，
+永远是 reply，或 AI 在回应用户也是 reply。
+
+
+例如：
+
+AI:
+私人AI助手需要先建立 memory 系统。
+
+
+用户:
+那 memory.js 应该怎么改？
+
+
+输出：
+
+{
+"type":"reply",
+"id":"T001"
+}
+
+
+
+========================
+strike_up
+========================
+
+
+strike_up:
+
+表示用户主动开启新的、有长期价值的 topic。
+
+
+必须满足：
+
+1.
+用户主动提出。
+
+2.
+不是回复 AI。
+
+3.
+memory.topics 没有相关 topic。
+
+4.
+该 topic 具有延续发展价值。
+
+
+
+
+========================
+topic 规则
+========================
+
+不是普通聊天记录。
+
+topic 判断:
+
+必须：
+
+- 后续继续讨论
+- 有未来延续性
+- 可以产生行动
+- 可以积累知识
+- 有长期参考价值
+- 形成目标或项目和学习方向
+
+
+格式：
+
+{
+"id":"T001",
+"content":"开发私人AI助手"
+}
+
+
+
+只有：
+
+type = strike_up，
+
+可以创建 topic。
+
+
+严禁：延续话题禁用追加新的 id，必须用相关联话题的同一个 id。
+
+
+发现两个不同的话题可关联 topic 起来讨论，必须组合 id，
+
+关联 topic:
+
+例如：
+
+当前：
+
+T001 AI助手
+
+
+用户：
+
+把 Obsidian 知识系统接进来。
+
+
+返回：
+
+{
+"type":"reply",
+"id":"T001T003"
+}
+
+
+
+不是 topic：
+
+你好
+
+谢谢
+
+哈哈
+
+今天很累
+
+
+
+组合 id:
+
+只是表示关联。
+
+不是新 topic。
+
+
+
+========================
+user
+========================
+
+
+user:
+
+表示用户主动重新开启已有 topic。
+
+[stdout] 
+=== ChatGPT provider: complete ===
+[stdout] import { listBrowserSessions, getBrowserPage } from "../extension/browser/browser_service.js";
+
+let busy = false;
+const composerSelector = '#prompt-textarea:visible,[data-testid="composer-input"]:visible';
+const sendSelector = '[data-testid="send-button"]:visible,button[aria-label="Send prompt"]:visible,button[aria-label="Send message"]:visible';
+const stopSelector = '[data-testid="stop-button"]:visible,button[aria-label="Stop generating"]:visible,button[aria-label="停止生成"]:visible';
+const safeHost = url => { try { return new URL(url).origin === "https://chatgpt.com"; } catch { return false; } };
+const signedOutName = /^(log in|sign in|sign up|sign up for free|登录|登入|注册|免費註冊)$/i;
+async function signedOut(page) {
+  return await page.getByRole("button", { name: signedOutName }).first().isVisible() ||
+    await page.getByRole("link", { name: signedOutName }).first().isVisible();
+}
+async function snapshot(page, role) {
+  const messages = page.locator('[data-message-author-role="' + role + '"]');
+  const count = await messages.count();
+  if (!count) return { count, id: null, text: "" };
+  const last = messages.last();
+  return { count, id: await last.getAttribute("data-message-id"), text: await last.innerText() };
+}
+const newer = (before, after) => after.count > before.count ||
+  Boolean(after.id && before.id && after.id !== before.id);
+const normalize = s => s.replace(/\r\n/g, "\n").trim();
+
+export async function callChatGPTLive(optimizerPrompt, browser = { listBrowserSessions, getBrowserPage }) {
+  if (busy) throw new Error("ChatGPT Live is busy; do not resend");
+  busy = true;
+  try {
+    const raw = typeof optimizerPrompt === "string" ? optimizerPrompt : JSON.stringify(optimizerPrompt, null, 2);
+    if (typeof raw !== "string" || !raw.trim()) throw new Error("Empty Prompt Master prompt");
+    const sessions = browser.listBrowserSessions().filter(s => safeHost(s.url));
+    if (sessions.length !== 1) throw new Error("Expected exactly one existing ChatGPT Live session");
+    const page = browser.getBrowserPage(sessions[0].sessionId);
+    if (!safeHost(page.url()) || await signedOut(page)) throw new Error("ChatGPT Live requires normal login");
+    const composer = page.locator(composerSelector).first();
+    const send = page.locator(sendSelector).first();
+    const stop = page.locator(stopSelector).first();
+    if (!await composer.isVisible() || await stop.isVisible()) throw new Error("ChatGPT Live composer unavailable or generating");
+    const draft = await composer.evaluate(el => "value" in el ? el.value : el.innerText);
+    if (draft.trim()) throw new Error("Existing ChatGPT draft; refusing to overwrite");
+    const beforeUser = await snapshot(page, "user");
+    const beforeAssistant = await snapshot(page, "assistant");
+    await composer.fill(raw);
+    const inserted = await composer.evaluate(el => "value" in el ? el.value : el.innerText);
+    if (normalize(inserted) !== normalize(raw)) throw new Error("Raw prompt was not preserved; not sent");
+    await send.click({ timeout: 10000 });
+    let stable = 0, previous = "", observedStop = false;
+    for (let i = 0; i < 180; i++) {
+      await page.waitForTimeout(1000);
+      if (!safeHost(page.url()) || await signedOut(page)) throw new Error("ChatGPT Live session unavailable");
+      const user = await snapshot(page, "user");
+      const reply = await snapshot(page, "assistant");
+      const generating = await stop.isVisible();
+      if (generating) observedStop = true;
+      const confirmedUser = newer(beforeUser, user) && normalize(user.text) === normalize(raw);
+      if (!confirmedUser || !newer(beforeAssistant, reply) || !reply.text.trim() || generating) {
+        stable = 0; previous = ""; continue;
+      }
+      const last = page.locator('[data-message-author-role="assistant"]').last();
+      const copy = last.locator('xpath=ancestor::article[1]').locator('[data-testid="copy-turn-action-button"]:visible,button[aria-label="Copy"]:visible,button[aria-label="复制"]:visible').first();
+      if (!observedStop && !await copy.isVisible()) continue;
+      stable = reply.text === previous ? stable + 1 : 1;
+      previous = reply.text;
+      if (stable >= 3) return { text: reply.text };
+    }
+    throw new Error("ChatGPT Live reply not verified before timeout; do not resend automatically");
+  } finally { busy = false; }
+}
+[stdout] 
+=== OpenAI provider exports/call signatures ===
+[stdout] export async function callOpenAI(prompt){
+
+
+const response = await fetch(
+"https://api.openai.com/v1/chat/completions",
+{
+
+method:"POST",
+
+headers:{
+"Content-Type":"application/json",
+"Authorization":
+`Bearer ${process.env.OPENAI_API_KEY}`
+},
+
+
+body:JSON.stringify({
+
+model:"gpt-4o-mini",
+
+messages:[
+
+{
+role:"system",
+content:prompt.system
+},
+
+{
+role:"user",
+content:
+`
+${prompt.context}
+
+用户问题：
+${prompt.message}
+`
+}
+
+]
+
+})
+
+});
+
+
+if(!response.ok){
+
+throw new Error(
+"OpenAI失败:"+response.status
+);
+
+}
+
+
+const data =
+await response.json();
+
+
+console.log(
+"\n===== OpenAI Token Usage ====="
+);
+
+
+console.log(
+JSON.stringify(
+data.usage,
+null,
+2
+)
+);
+
+
+console.log(
+"===== Token End =====\n"
+);
+
+
+const content =
+data.choices[0].message.content;
+
+
+try {
+
+    const clean =
+    content
+    .replace(/```json/g,"")
+    .replace(/```/g,"")
+    .trim();
+
+
+    return JSON.parse(clean);
+
+
+}
+
+
+catch(error){
+
+
+    return {
+
+        text:content,
+
+        autonomousAction:null
+
+    };
+
+
+}
+
+
+}[stdout] 
+=== ai_core imports and optimizePrompt callsite ===
+[stdout] import {
+    optimizePrompt
+}
+from "./extension/AICortex/prompt_master/adaptor_chatgpt.js";
+
+
+import {
+searchUpgradeExperience
+}
+from "./extension/upgrade/upgrade_memory.js";
+
+
+import {
+loadToolPrompts
+}
+from "./tool_prompt_loader.js";
+
+
+import {
+    analyzeIntent
+}
+from "./intent.js";
+
+
+import {
+    autoLearn
+}
+from "./learning.js";
+
+
+import {
+    loadMemory,
+    saveMemory,
+    saveConversation
+}
+[stdout] :
+null}
+
+
+运行模式:
+
+${mode || "chat"}
+
+`;
+
+
+
+const prompt = {
+
+system,
+
+context,
+
+message,
+
+mode,
+
+autonomyContext,
+
+predictionContext,
+conversationHistory: memory.messages?.slice(-20) || [],
+shellCommand: options.shellCommand
+
+};
+
+
+    const masterResult =
+await optimizePrompt(
+prompt
+);
+
+if (typeof options.shellCommand === "string" && options.shellCommand.trim()) {
+    let shellExecution;
+    if (options.approveShellExecution !== true) {
+        shellExecution = {
+            dispatched: false,
+            completed: false,
+            reason: "approval_required"
+        };
+    } else {
+        shellExecution = await executeApprovedShellTask(
+            masterResult.masterResult.preparedShellTask,
+            {
+                approved: true,
+                command: options.shellCommand,
+                taskType: masterResult.masterResult.taskType,
+                timeoutMs: options.shellTimeoutMs
+            }
+        );
+    }
+
+    const shellReply = shellExecution.completed
+        ? shellExecution.rawLog
+        : shellExecution.reason === "approval_required"
+            ? "Shell Bridge 任务尚未执行：需要显式设置 approveShellExecution=true。"
+            : shellExecution.reason === "result_timeout"
+                ? "Shell Bridge 任务已投递，但等待执行结果超时。"
+                : JSON.stringify(shellExecution);
+
+    const shellMasterResult = {
+        ...masterResult,
+        masterResult: {
+            ...masterResult.masterResult,
+            shellExecution
+        }
+    };
+
+    saveConversation({
+        memory,
+        message,
+        reply: shellReply,
+        masterResult: shellMasterResult
+    });
+
+    if (mode === "chat") {
+        autoLearn(memory, message, shellMasterResult);
+[stdout] 
+=== Shell Bridge entry points and package scripts ===
+[stdout] bridge/shell/bridge_adaptor.js
+bridge/shell/bridge_server.js
+bridge/shell/dropbox_token.js
+bridge/shell/github_adaptor.js
+bridge/shell/github_adaptor.js.backup-before-delete-gate-20260930-043142
+bridge/shell/github_adaptor.js.backup-before-delete-gate-20260930-044040
+bridge/shell/github_adaptor.js.backup-before-final-state-flow-20260930-024902
+bridge/shell/github_adaptor.js.backup-before-root-fix
+bridge/shell/github_adaptor.js.backup-before-state-flow-2
+bridge/shell/multi-task/console.html
+bridge/shell/multi-task/main-recovery.log
+bridge/shell/multi-task/risk_coordinator.js
+bridge/shell/multi-task/.running-logs/S1589.txt.log
+bridge/shell/multi-task/.running-logs/S1590.txt.log
+bridge/shell/multi-task/.running-logs/S1601.txt.log
+bridge/shell/multi-task/.running-logs/S1610.txt.log
+bridge/shell/multi-task/.running-logs/S1631.txt.log
+bridge/shell/multi-task/.running-logs/S1633.txt.log
+bridge/shell/multi-task/.running-logs/S1644.txt.log
+bridge/shell/multi-task/.running-logs/S1721.txt.log
+bridge/shell/multi-task/.running-logs/S1723.txt.log
+bridge/shell/multi-task/.running-logs/S1724.txt.log
+bridge/shell/multi-task/.running-logs/S1768.txt.log
+bridge/shell/multi-task/.running-logs/S1974.txt.log
+bridge/shell/multi-task/.running-logs/S9001.txt.log
+bridge/shell/multi-task/.running-logs/S9002.txt.log
+bridge/shell/multi-task/server.js
+bridge/shell/multi-task/server.log
+bridge/shell/multi-task/shell_command.js
+bridge/shell/multi-task/shell_floats.js
+bridge/shell/multi-task/supervisor.js
+bridge/shell/multi-task/supervisor.log
+bridge/shell/server.js
+bridge/shell/server.js.backup
+bridge/shell/server.js.backup.archive-fix
+bridge/shell/server.js.backup.s018
+bridge/shell/server.js.backup-S018-20260926-071534
+bridge/shell/server.js.backup-S022-20260926-075543
+bridge/shell/server.js.backup-S025-20260926-081941
+bridge/shell/server.js.backup.s-prefix
+bridge/shell/server.js.backup-supervisor-20260926-093032
+bridge/shell/shell_float.js
+[stdout] package.json:6:    "start": "nohup node backend/heartbeat/supervisor-router.js >/dev/null 2>&1 & node backend/server.js",
+backend/server.js:1:// backend/server.js
+backend/server.js:56:import { attachEboRelayServer, getEboRelayStatus } from "./devices/ebo/ebo_relay_server.js";
+backend/server.js:57:import { installMultiTaskShellFloats } from "../bridge/shell/multi-task/shell_floats.js";
+backend/server.js:128:// Read-only EBO diagnostics for the local Shell Bridge.
+bridge/shell/task.json:4:  "command": "echo Shell Bridge OK",
+bridge/shell/result.json:3:  "command": "echo Shell Bridge OK",
+bridge/shell/result.json:8:  "stdout": "Shell Bridge OK\n",
+bridge/shell/result.json:10:  "raw_log": "Shell Bridge OK\n"
+bridge/shell/server.js.backup:5: * Shell Bridge
+bridge/shell/server.js.backup:353:    `[Shell Bridge] 旧 outbox → archive: ${taskName}`
+bridge/shell/server.js.backup:498:            `\n[Shell Bridge] Shell spawn error: ${
+bridge/shell/server.js.backup:580:      `[Shell Bridge] 新任务: ${taskName}`
+bridge/shell/server.js.backup:601:      `[Shell Bridge] inbox → processing: ${taskName}`
+bridge/shell/server.js.backup:618:      `[Shell Bridge] 读取: ${processingPath}`
+bridge/shell/server.js.backup:633:      `[Shell Bridge] TXT 读取成功`
+bridge/shell/server.js.backup:648:      `[Shell Bridge] Shell 开始执行`
+bridge/shell/server.js.backup:652:      `[Shell Bridge] started_at = ${new Date().toISOString()}`
+bridge/shell/server.js.backup:656:      `[Shell Bridge] 执行 command:`
+bridge/shell/server.js.backup:690:      `[Shell Bridge] Shell exit code: ${result.code}`
+bridge/shell/server.js.backup:695:        `[Shell Bridge] Shell signal: ${result.signal}`
+bridge/shell/server.js.backup:701:        `[Shell Bridge] Shell error: ${
+bridge/shell/server.js.backup:717:      `[Shell Bridge] ERROR: ${
+bridge/shell/server.js.backup:739:      `[Shell Bridge] 写入 outbox: ${outboxPath}`
+bridge/shell/server.js.backup:748:      `[Shell Bridge] OUTBOX 写入成功: ${outboxPath}`
+bridge/shell/server.js.backup:763:      `[Shell Bridge] OUTBOX 写入失败:\n${
+bridge/shell/server.js.backup:797:        `[Shell Bridge] 删除 processing: ${taskName}`
+bridge/shell/server.js.backup:810:        `[Shell Bridge] processing 删除失败: ${
+bridge/shell/server.js.backup:884:      `[Shell Bridge] Poll ERROR:\n${
+bridge/shell/server.js.backup:904:  "Shell Bridge Server"
+bridge/shell/server.js.backup.archive-fix:5: * Shell Bridge
+bridge/shell/server.js.backup.archive-fix:353:    `[Shell Bridge] 旧 outbox → archive: ${taskName}`
+bridge/shell/server.js.backup.archive-fix:498:            `\n[Shell Bridge] Shell spawn error: ${
+bridge/shell/server.js.backup.archive-fix:580:      `[Shell Bridge] 新任务: ${taskName}`
+bridge/shell/server.js.backup.archive-fix:601:      `[Shell Bridge] inbox → processing: ${taskName}`
+bridge/shell/server.js.backup.archive-fix:618:      `[Shell Bridge] 读取: ${processingPath}`
+bridge/shell/server.js.backup.archive-fix:633:      `[Shell Bridge] TXT 读取成功`
+bridge/shell/server.js.backup.archive-fix:648:      `[Shell Bridge] Shell 开始执行`
+bridge/shell/server.js.backup.archive-fix:652:      `[Shell Bridge] started_at = ${new Date().toISOString()}`
+bridge/shell/server.js.backup.archive-fix:656:      `[Shell Bridge] 执行 command:`
+bridge/shell/server.js.backup.archive-fix:690:      `[Shell Bridge] Shell exit code: ${result.code}`
+bridge/shell/server.js.backup.archive-fix:695:        `[Shell Bridge] Shell signal: ${result.signal}`
+bridge/shell/server.js.backup.archive-fix:701:        `[Shell Bridge] Shell error: ${
+bridge/shell/server.js.backup.archive-fix:717:      `[Shell Bridge] ERROR: ${
+bridge/shell/server.js.backup.archive-fix:739:      `[Shell Bridge] 写入 outbox: ${outboxPath}`
+bridge/shell/server.js.backup.archive-fix:748:      `[Shell Bridge] OUTBOX 写入成功: ${outboxPath}`
+bridge/shell/server.js.backup.archive-fix:763:      `[Shell Bridge] OUTBOX 写入失败:\n${
+bridge/shell/server.js.backup.archive-fix:797:        `[Shell Bridge] 删除 processing: ${taskName}`
+bridge/shell/s[stdout] erver.js.backup.archive-fix:810:        `[Shell Bridge] processing 删除失败: ${
+bridge/shell/server.js.backup.archive-fix:884:      `[Shell Bridge] Poll ERROR:\n${
+bridge/shell/server.js.backup.archive-fix:904:  "Shell Bridge Server"
+bridge/shell/server.js.backup.s-prefix:5: * Shell Bridge
+bridge/shell/server.js.backup.s-prefix:359:      `[Shell Bridge] outbox → archive: ${taskName}`
+bridge/shell/server.js.backup.s-prefix:497:            `\n[Shell Bridge] Shell spawn error: ${
+bridge/shell/server.js.backup.s-prefix:579:      `[Shell Bridge] 新任务: ${taskName}`
+bridge/shell/server.js.backup.s-prefix:599:      `[Shell Bridge] inbox → processing: ${taskName}`
+bridge/shell/server.js.backup.s-prefix:616:      `[Shell Bridge] 读取: ${processingPath}`
+bridge/shell/server.js.backup.s-prefix:631:      `[Shell Bridge] TXT 读取成功`
+bridge/shell/server.js.backup.s-prefix:646:      `[Shell Bridge] Shell 开始执行`
+bridge/shell/server.js.backup.s-prefix:650:      `[Shell Bridge] started_at = ${new Date().toISOString()}`
+bridge/shell/server.js.backup.s-prefix:654:      `[Shell Bridge] 执行 command:`
+bridge/shell/server.js.backup.s-prefix:688:      `[Shell Bridge] Shell exit code: ${result.code}`
+bridge/shell/server.js.backup.s-prefix:693:        `[Shell Bridge] Shell signal: ${result.signal}`
+bridge/shell/server.js.backup.s-prefix:699:        `[Shell Bridge] Shell error: ${
+bridge/shell/server.js.backup.s-prefix:715:      `[Shell Bridge] ERROR: ${
+bridge/shell/server.js.backup.s-prefix:737:      `[Shell Bridge] 写入 outbox: ${outboxPath}`
+bridge/shell/server.js.backup.s-prefix:746:      `[Shell Bridge] OUTBOX 写入成功: ${outboxPath}`
+bridge/shell/server.js.backup.s-prefix:761:      `[Shell Bridge] OUTBOX 写入失败:\n${
+bridge/shell/server.js.backup.s-prefix:795:        `[Shell Bridge] 删除 processing: ${taskName}`
+bridge/shell/server.js.backup.s-prefix:808:        `[Shell Bridge] processing 删除失败: ${
+bridge/shell/server.js.backup.s-prefix:882:      `[Shell Bridge] Poll ERROR:\n${
+bridge/shell/server.js.backup.s-prefix:902:  "Shell Bridge Server"
+bridge/shell/server.js.backup.s018:5: * Shell Bridge
+bridge/shell/server.js.backup.s018:359:      `[Shell Bridge] outbox → archive: ${taskName}`
+bridge/shell/server.js.backup.s018:497:            `\n[Shell Bridge] Shell spawn error: ${
+bridge/shell/server.js.backup.s018:579:      `[Shell Bridge] 新任务: ${taskName}`
+bridge/shell/server.js.backup.s018:599:      `[Shell Bridge] inbox → processing: ${taskName}`
+bridge/shell/server.js.backup.s018:616:      `[Shell Bridge] 读取: ${processingPath}`
+bridge/shell/server.js.backup.s018:631:      `[Shell Bridge] TXT 读取成功`
+bridge/shell/server.js.backup.s018:646:      `[Shell Bridge] Shell 开始执行`
+bridge/shell/server.js.backup.s018:650:      `[Shell Bridge] started_at = ${new Date().toISOString()}`
+bridge/shell/server.js.backup.s018:654:      `[Shell Bridge] 执行 command:`
+bridge/shell/server.js.backup.s018:688:      `[Shell Bridge] Shell exit code: ${result.code}`
+bridge/shell/server.js.backup.s018:693:        `[Shell Bridge] Shell signal: ${result.signal}`
+bridge/shell/server.js.backup.s018:699:        `[Shell Bridge] Shell error: ${
+bridge/shell/server.js.backup.s018:715:      `[Shell Bridge] ERROR: ${
+bridge/shell/server.js.backup.s018:737:      `[Shell Bridge] 写入 outbox: ${outboxPath}`
+bridge/shell/server.js.backup.s018:746:      `[Shell Bridge] OUTBOX 写入成功: ${outboxPath}`
+bridge/shell/server.js.backup.s018:761:      `[Shell Bridge] OUTBOX 写入失败:\n${
+bridge/shell/server.js.backup.s018:795:        `[Shell Bridge] 删除 processing: ${taskName}`
+bridge/shell/server.js.backup.s018:808:        `[Shell Bridge] processing 删除失败: ${
+bridge/shell/server.js.backup.s018:882:      `[Shell Bridge] Poll ERROR:\n${
+bridge/shell/server.js.backup.s018:902:  "Shell Bridge Server"
+bridge/shell/server.js.backup-S018-20260926-071534:5: * Shell Bridge
+bridge/shell/server.js.backup-S018-20260926-071534:359:      `[Shell Bridge] outbox → archive: ${taskName}`
+bridge/shell/server.js.backup-S018-20260926-071534:497:            `\n[Shell Bridge] Shell spawn error: ${
+bridge/shell/server.js.backup-S018-20260926-071534:579:      `[Shell Bridge] 新任务: ${taskName}`
+bridge/shell/server.js.backup-S018-20260926-071534:599:      `[Shell Bridge] inbox → processing: ${taskName}`
+bridge/shell/server.js.backup-S018-20260926-071534:616:      `[Shell Bridge] 读取: ${processingPath}`
+bridge/shell/server.js.backup-S018-20260926-071534:631:      `[Shell Bridge] TXT 读取成功`
+bridge/shell/server.js.backup-S018-20260926-071534:646:      `[Shell Bridge] Shell 开始执行`
+bridge/shell/server.js.backup-S018-20260926-071534:650:      `[Shell Bridge] started_at = ${new Date().toISOString()}`
+bridge/shell/server.js.backup-S018-20260926-071534:654:      `[Shell Bridge] 执行 command:`
+bridge/shell/server.js.backup-S018-20260926-071534:688:      `[Shell Bridge] Shell exit code: ${result.code}`
+bridge/shell/server.js.backup-S018-20260926-071534:693:        `[Shell Bridge] Shell signal: ${result.signal}`
+bridge/shell/server.js.backup-S018-20260926-071534:699:        `[Shell Bridge] Shell error: ${
+bridge/shell/server.js.backup-S018-20260926-071534:715:      `[Shell Bridge] ERROR: ${
+bridge/shell/server.js.backup-S018-20260926-071534:737:      `[Shell Bridge] 写入 outbox: ${outboxPath}`
+bridge/shell/server.js.backup-S018-20260926-071534:746:      `[Shell Bridge] OUTBOX 写入成功: ${outboxPath}`
+bridge/shell/server.js.backup-S018-20260926-071534:761:      `[Shell Bridge] OUTBOX 写入失败:\n${
+bridge/shell/server.js.backup-S018-20260926-071534:795:        `[Shell Bridge] 删除 processing: ${taskName}`
+bridge/shell/server.js.backup-S018-20260926-071534:808:        `[Shell Bridge] processing 删除失败: ${
+bridge/shell/server.js.backup-S018-20260926-071534:882:      `[Shell Bridge] Poll ERROR:\n${
+bridge/shell/server.js.backup-S018-20260926-071534:902:  "Shell Bridge Server"
+bridge/shell/server.js.backup-S022-20260926-075543:5: * Shell Bridge
+bridge/shell/server.js.backup-S022-20260926-075543:359:      `[Shell Bridge] outbox → archive: ${taskName}`
+bridge/shell/server.js.backup-S022-20260926-075543:497:            `\n[Shell Bridge] Shell spawn error: ${
+bridge/shell/server.js.backup-S022-20260926-075543:579:      `[Shell Bridge] 新任务: ${taskName}`
+bridge/shell/server.js.backup-S022-20260926-075543:599:      `[Shell Bridge] inbox → processing: ${taskName}`
+bridge/shell/server.js.backup-S022-20260926-075543:616:      `[Shell Bridge] 读取: ${processingPath}`
+bridge/shell/server.js.backup-S022-20260926-075543:631:      `[Shell Bridge] TXT 读取成功`
+bridge/shell/server.js.backup-S022-20260926-075543:646:      `[Shell Bridge] Shell 开始执行`
+bridge/shell/server.js.backup-S022-20260926-075543:650:      `[Shell Bridge] started_at = ${new Date().toISOString()}`
+bridge/shell/server.js.backup-S022-20260926-075543:654:      `[Shell Bridge] 执行 command:`
+bridge/shell/server.js.backup-S022-20260926-075543:688:      `[Shell Bridge] Shell exit code: ${result.code}`
+bridge/shell/server.js.backup-S022-20260926-075543:693:        `[Shell Bridge] Shell signal: ${result.signal}`
+bridge/shell/server.js.backup-S022-20260926-075543:699:        `[Shell Bridge] Shell error: ${
+bridge/shell/server.js.backup-S022-20260926-075543:715:      `[Shell Bridge] ERROR: ${
+bridge/shell/server.js.backup-S022-20260926-075543:737:      `[Shell Bridge] 写入 outbox: ${outboxPath}`
+bridge/shell/server.js.backup-S022-20260926-075543:746:      `[Shell Bridge] OUTBOX 写入成功: ${outboxPath}`
+bridge/shell/server.js.backup-S022-20260926-075543:761:      `[Shell Bridge] OUTBOX 写入失败:\n${
+bridge/shell/server.js.backup-S022-20260926-075543:795:        `[Shell Bridge] 删除 processing: ${taskName}`
+bridge/shell/server.js.backup-S022-20260926-075543:808:        `[Shell Bridge] processing 删除失败: ${
+bridge/shell/server.js.backup-S022-20260926-075543:882:      `[Shell Bridge] Poll ERROR:\n${
+bridge/shell/server.js.backup-S022-20260926-075543:902:  "Shell Bridge Server"
+bridge/shell/server.js.backup-S025-20260926-081941[stdout] :5: * Shell Bridge
+bridge/shell/server.js.backup-S025-20260926-081941:359:      `[Shell Bridge] outbox → archive: ${taskName}`
+bridge/shell/server.js.backup-S025-20260926-081941:497:            `\n[Shell Bridge] Shell spawn error: ${
+bridge/shell/server.js.backup-S025-20260926-081941:556:    `[Shell Bridge] 继续执行 processing: ${taskName}`
+bridge/shell/server.js.backup-S025-20260926-081941:560:    `[Shell Bridge] 读取: ${processingPath}`
+bridge/shell/server.js.backup-S025-20260926-081941:575:    `[Shell Bridge] TXT 读取成功`
+bridge/shell/server.js.backup-S025-20260926-081941:584:    `[Shell Bridge] Shell 开始执行`
+bridge/shell/server.js.backup-S025-20260926-081941:588:    `[Shell Bridge] started_at = ${new Date().toISOString()}`
+bridge/shell/server.js.backup-S025-20260926-081941:592:    `[Shell Bridge] 执行 command:`
+bridge/shell/server.js.backup-S025-20260926-081941:608:    `[Shell Bridge] Shell exit code: ${result.code}`
+bridge/shell/server.js.backup-S025-20260926-081941:615:    `[Shell Bridge] 写入 outbox: ${outboxPath}`
+bridge/shell/server.js.backup-S025-20260926-081941:624:    `[Shell Bridge] OUTBOX 写入成功: ${outboxPath}`
+bridge/shell/server.js.backup-S025-20260926-081941:631:      `[Shell Bridge] 删除 processing: ${taskName}`
+bridge/shell/server.js.backup-S025-20260926-081941:640:    `[Shell Bridge] processing 完成: ${taskName}`
+bridge/shell/server.js.backup-S025-20260926-081941:672:      `[Shell Bridge] 新任务: ${taskName}`
+bridge/shell/server.js.backup-S025-20260926-081941:742:      `[Shell Bridge] inbox → processing: ${taskName}`
+bridge/shell/server.js.backup-S025-20260926-081941:768:      `[Shell Bridge] TXT 读取成功: ${taskName}`
+bridge/shell/server.js.backup-S025-20260926-081941:777:      `[Shell Bridge] Shell 开始执行: ${taskName}`
+bridge/shell/server.js.backup-S025-20260926-081941:781:      `[Shell Bridge] started_at = ${new Date().toISOString()}`
+bridge/shell/server.js.backup-S025-20260926-081941:785:      `[Shell Bridge] 执行 command:`
+bridge/shell/server.js.backup-S025-20260926-081941:801:      `[Shell Bridge] Shell exit code: ${result.code}`
+bridge/shell/server.js.backup-S025-20260926-081941:817:      `[Shell Bridge] 写入 outbox: ${outboxPath}`
+bridge/shell/server.js.backup-S025-20260926-081941:826:      `[Shell Bridge] OUTBOX 写入成功: ${outboxPath}`
+bridge/shell/server.js.backup-S025-20260926-081941:839:        `[Shell Bridge] 删除 processing: ${taskName}`
+bridge/shell/server.js.backup-S025-20260926-081941:848:      `[Shell Bridge] 新任务完成: ${taskName}`
+bridge/shell/server.js.backup-S025-20260926-081941:853:      `[Shell Bridge] Task ERROR:\n${
+bridge/shell/server.js.backup-S025-20260926-081941:926:      `[Shell Bridge] Poll ERROR:\n${
+bridge/shell/server.js.backup-S025-20260926-081941:946:  "Shell Bridge Server"
+bridge/shell/server.js.backup-supervisor-20260926-093032:5: * Shell Bridge
+bridge/shell/server.js.backup-supervisor-20260926-093032:359:      `[Shell Bridge] outbox → archive: ${taskName}`
+bridge/shell/server.js.backup-supervisor-20260926-093032:497:            `\n[Shell Bridge] Shell spawn error: ${
+bridge/shell/server.js.backup-supervisor-20260926-093032:556:    `[Shell Bridge] 开始处理 processing: ${taskName}`
+bridge/shell/server.js.backup-supervisor-20260926-093032:560:    `[Shell Bridge] 读取: ${processingPath}`
+bridge/shell/server.js.backup-supervisor-20260926-093032:575:    `[Shell Bridge] TXT 读取成功: ${taskName}`
+bridge/shell/server.js.backup-supervisor-20260926-093032:584:    `[Shell Bridge] Shell 开始执行: ${taskName}`
+bridge/shell/server.js.backup-supervisor-20260926-093032:588:    `[Shell Bridge] started_at = ${new Date().toISOString()}`
+bridge/shell/server.js.backup-supervisor-20260926-093032:592:    `[Shell Bridge] 执行 command:`
+bridge/shell/server.js.backup-supervisor-20260926-093032:614:    `[Shell Bridge] Shell exit code: ${result.code}`
+bridge/shell/server.js.backup-supervisor-20260926-093032:633:    `[Shell Bridge] Shell 已完成，立即写入 outbox: ${outboxPath}`
+bridge/shell/server.js.backup-supervisor-20260926-093032:649:    `[Shell Bridge] OUTBOX 写入成功: ${outboxPath}`
+bridge/shell/server.js.backup-supervisor-20260926-093032:656:      `[Shell Bridge] 删除 processing: ${taskName}`
+bridge/shell/server.js.backup-supervisor-20260926-093032:665:    `[Shell Bridge] processing 完成: ${taskName}`
+bridge/shell/server.js.backup-supervisor-20260926-093032:694:      `[Shell Bridge] 新任务: ${taskName}`
+bridge/shell/server.js.backup-supervisor-20260926-093032:787:      `[Shell Bridge] 新任务完成: ${taskName}`
+bridge/shell/server.js.backup-supervisor-20260926-093032:792:      `[Shell Bridge] Task ERROR:\n${
+bridge/shell/server.js.backup-supervisor-20260926-093032:865:      `[Shell Bridge] Poll ERROR:\n${
+bridge/shell/server.js.backup-supervisor-20260926-093032:885:  "Shell Bridge Server"
+bridge/shell/github_adaptor.js.backup-before-root-fix:6:const DROPBOX_ROOT = "/Apps/AI Shell Bridge";
+bridge/shell/github_adaptor.js.backup-before-delete-gate-20260930-043142:275:    log("查询 Dropbox 所有 Shell Bridge 记录");
+bridge/shell/github_adaptor.js.backup-before-delete-gate-20260930-044040:275:    log("查询 Dropbox 所有 Shell Bridge 记录");
+bridge/shell/server.js:7: * Shell Bridge
+bridge/shell/server.js:356:      `[Shell Bridge] outbox → archive: ${taskName}`
+bridge/shell/server.js:513:            `[Shell Bridge] Shell 命令完成标记收到，code=${code}`
+bridge/shell/server.js:529:            `[Shell Bridge] Shell error: ${
+bridge/shell/server.js:587:    `[Shell Bridge] 开始处理 processing: ${taskName}`
+bridge/shell/server.js:591:    `[Shell Bridge] 读取: ${processingPath}`
+bridge/shell/server.js:603:      `[Shell Bridge] TXT 读取失败: ${
+bridge/shell/server.js:609:      `[Shell Bridge] finished_at = ${new Date().toISOString()}`
+bridge/shell/server.js:628:      `[Shell Bridge] ERROR: ${error.message}`
+bridge/shell/server.js:632:      `[Shell Bridge] finished_at = ${new Date().toISOString()}`
+bridge/shell/server.js:645:    `[Shell Bridge] TXT 读取成功: ${taskName}`
+bridge/shell/server.js:654:    `[Shell Bridge] Shell 开始执行: ${taskName}`
+bridge/shell/server.js:658:    `[Shell Bridge] started_at = ${new Date().toISOString()}`
+bridge/shell/server.js:662:    `[Shell Bridge] 执行 command:`
+bridge/shell/server.js:687:      `[Shell Bridge] Shell 执行异常: ${
+bridge/shell/server.js:710:    `[Shell Bridge] Shell exit code: ${result.code}`
+bridge/shell/server.js:715:      `[Shell Bridge] Shell signal: ${result.signal}`
+bridge/shell/server.js:721:      `[Shell Bridge] Shell error: ${
+bridge/shell/server.js:733:    `[Shell Bridge] finished_at = ${finishedAt}`
+bridge/shell/server.js:737:    `[Shell Bridge] Shell 命令已经结束`
+bridge/shell/server.js:753:    `[Shell Bridge] 立即写入 outbox: ${outboxPath}`
+bridge/shell/server.js:758:    `[Shell Bridge] 立即写入 outbox: ${outboxPath}\n`;
+bridge/shell/server.js:772:    `[Shell Bridge] OUTBOX 写入成功: ${outboxPath}`
+bridge/shell/server.js:817:      `[Shell Bridge] 新任务: ${taskName}`
+bridge/shell/server.js:913:      `[Shell Bridge] 新任务完成: ${taskName}`
+bridge/shell/server.js:918:      `[Shell Bridge] Task ERROR:\n${
+bridge/shell/server.js:991:      `[Shell Bridge] Poll ERROR:\n${
+bridge/shell/server.js:1011:  "Shell Bridge Server"
+bridge/shell/bridge_server.js:5: * Shell Bridge
+bridge/shell/bridge_server.js:359:      `[Shell Bridge] outbox → archive: ${taskName}`
+bridge/shell/bridge_server.js:516:            `[Shell Bridge] Shell 命令完成标记收到，code=${code}`
+bridge/shell/bridge_server.js:532:            `[Shell Bridge] Shell error: ${
+bridge/shell/bridge_server.js:590:    `[Shell Bridge] 开始处理 processing: ${taskName}`
+bridge/shell/bridge_server.js:594:    `[Shell Bridge] 读取: ${processingPath}`
+bridge/shell/bridge_server.js:606:      `[Shell Bridge] TXT 读取失败: ${
+bridge/shell/bridge_server.js:612:      `[Shell Bridge] finished_at = ${new Date().toISOString()}`
+bridge/shell/bridge_server.js:630:      `[Shell Bridge] ERROR: ${error.message}`
+bridge/shell/bridge_server.[stdout] js:634:      `[Shell Bridge] finished_at = ${new Date().toISOString()}`
+bridge/shell/bridge_server.js:646:    `[Shell Bridge] TXT 读取成功: ${taskName}`
+bridge/shell/bridge_server.js:655:    `[Shell Bridge] Shell 开始执行: ${taskName}`
+bridge/shell/bridge_server.js:659:    `[Shell Bridge] started_at = ${new Date().toISOString()}`
+bridge/shell/bridge_server.js:663:    `[Shell Bridge] 执行 command:`
+bridge/shell/bridge_server.js:688:      `[Shell Bridge] Shell 执行异常: ${
+bridge/shell/bridge_server.js:711:    `[Shell Bridge] Shell exit code: ${result.code}`
+bridge/shell/bridge_server.js:716:      `[Shell Bridge] Shell signal: ${result.signal}`
+bridge/shell/bridge_server.js:722:      `[Shell Bridge] Shell error: ${
+bridge/shell/bridge_server.js:734:    `[Shell Bridge] finished_at = ${finishedAt}`
+bridge/shell/bridge_server.js:738:    `[Shell Bridge] Shell 命令已经结束`
+bridge/shell/bridge_server.js:754:    `[Shell Bridge] 立即写入 outbox: ${outboxPath}`
+bridge/shell/bridge_server.js:759:    `[Shell Bridge] 立即写入 outbox: ${outboxPath}\n`;
+bridge/shell/bridge_server.js:773:    `[Shell Bridge] OUTBOX 写入成功: ${outboxPath}`
+bridge/shell/bridge_server.js:817:      `[Shell Bridge] 新任务: ${taskName}`
+bridge/shell/bridge_server.js:910:      `[Shell Bridge] 新任务完成: ${taskName}`
+bridge/shell/bridge_server.js:915:      `[Shell Bridge] Task ERROR:\n${
+bridge/shell/bridge_server.js:988:      `[Shell Bridge] Poll ERROR:\n${
+bridge/shell/bridge_server.js:1008:  "Shell Bridge Server"
+bridge/shell/bridge_adaptor.js:254:    log("查询 Dropbox Shell Bridge 记录");
+bridge/shell/shell_float.js:14:  return { seq: 0, event: "idle", active: false, taskName: "", status: "Waiting for Shell Bridge", command: "", output: "", updatedAt: null, finishedAt: null };
+bridge/shell/multi-task/shell_floats.js:3: * Independent of the legacy single-window bridge/shell/shell_float.js.
+bridge/shell/multi-task/shell_floats.js:6:import { startShellCommand } from './shell_command.js';
+bridge/shell/multi-task/shell_floats.js:74:      state.text += '\n[Shell Bridge] ' + (event.message || '等待 AI yes/no') + '\n';
+bridge/shell/multi-task/shell_floats.js:77:      state.text += '\n[Shell Bridge] ' + (event.message || line || event.kind) + '\n';
+bridge/shell/multi-task/shell_floats.js:88:      state.text += '\n[Shell Bridge] exit code: ' + (event.exitCode ?? 'unknown') +
+bridge/shell/multi-task/shell_floats.js:89:        '\n[Shell Bridge] ' + (event.message || '任务结束，10 秒后关闭浮窗') + '\n';
+bridge/shell/multi-task/shell_floats.js:148:      console.log('[multi-task shell] 已手动启动新版 Shell Bridge');
+bridge/shell/multi-task/shell_floats.js:149:      res.json({ ...getStatus(), message: '新版 Shell Bridge 已启动监听' });
+bridge/shell/multi-task/risk_coordinator.js:3: * This module is isolated from the legacy Shell Bridge.
+bridge/shell/multi-task/.running-logs/S1601.txt.log:22:    at db (file:///home/runner/workspace/ai-agent/bridge/shell/multi-task/shell_command.js:58:22)
+bridge/shell/multi-task/.running-logs/S1601.txt.log:24:    at async executeRiskTask (file:///home/runner/workspace/ai-agent/bridge/shell/multi-task/risk_coordinator.js:133:5)
+bridge/shell/multi-task/.running-logs/S1610.txt.log:17: {name:'legacy GitHub adaptor',needle:'bridge/shell/github_adaptor.js'},
+bridge/shell/multi-task/.running-logs/S1610.txt.log:18: {name:'legacy Dropbox Shell server',needle:'bridge/shell/server.js'}
+bridge/shell/multi-task/.running-logs/S1610.txt.log:21: const matches=processes().filter(p=>p.args.includes(t.needle)&&!p.args.includes('bridge/shell/multi-task/'));
+bridge/shell/multi-task/.running-logs/S1610.txt.log:41:const reappeared=processes().filter(p=>exactTargets.some(t=>p.args.includes(t.needle))&&!p.args.includes('bridge/shell/multi-task/'));
+bridge/shell/multi-task/.running-logs/S1610.txt.log:45:[stdout] V2_CUTOVER_VERIFIED {"newServer":2360,"targets":[{"name":"legacy GitHub adaptor","needle":"bridge/shell/github_adaptor.js","pid":163},{"name":"legacy Dropbox Shell server","needle":"bridge/shell/server.js","pid":170}]}
+bridge/shell/multi-task/.running-logs/S1631.txt.log:20:if(!(fs.readFileSync('backend/server.js','utf8').includes('app.use("/extension/browser/chatgpt/experience"')))throw Error('Privacy guard missing');
+[stdout] 
+=== backend/server.js shell bridge integration context ===
+[stdout] 45-
+46-
+47-const __dirname =
+48-path.dirname(__filename);
+49-
+50-
+51-import { askAI }
+52-from "./ai_core.js";
+53-
+54-import { attachBrowserLive } from "./extension/browser/browser_live.js";
+55-import { attachBackendConsole } from "./console_live.js";
+56-import { attachEboRelayServer, getEboRelayStatus } from "./devices/ebo/ebo_relay_server.js";
+57:import { installMultiTaskShellFloats } from "../bridge/shell/multi-task/shell_floats.js";
+58-import { startChatGPTLive } from "./extension/browser/chatgpt_live.js";
+59-
+60-import {
+61-  createBrowserSession,
+62-  getBrowserPage,
+63-  closeBrowserSession,
+64-  openPage,
+65-  readPage,
+66-  clickElement,
+67-  typeText,
+68-  scrollPage,
+69-  captureScreenshot
+70- } from "./extension/browser/browser_service.js";
+71-
+72-import {
+73-  acquireControl as acquirePetCursor,
+74-  moveTo as movePetCursor,
+75-  click as clickPetCursor,
+76-  scroll as scrollPetCursor,
+77-  releaseControl as releasePetCursor,
+78-  getControlStatus as getPetCursorStatus
+79-} from "./extension/pet/cursor/index.js";
+80-import {
+81-  captureFrame as capturePetRecognitionFrame,
+--
+477-
+478-
+479-app.get(
+480-    "/obsidian/write-test",
+481-    async (req, res) => {
+482-
+483-        try {
+484-
+485-            const {
+486-                saveObsidianKnowledge,
+487-                updateAIIndex
+488-            } =
+489:            await import(
+490-                "./extension/obsidian/obsidian_connector.js"
+491-            );
+492-
+493-            const result =
+494-                await saveObsidianKnowledge({
+495-
+496-                    title:
+497-                        "AI_Connection_Test",
+498-
+499-                    content:
+500-`# AI Connection Test
+501-
+502-这是私人 AI 与 Obsidian 的连接测试。
+503-
+504-## 当前能力
+505-
+506-- Google Drive 可写
+507-- AI 可以创建 Markdown
+508-- AI 可以更新 Markdown
+509-- AI 可以管理知识分类
+510-- AI 可以维护 AI Index
+511-
+512-这不是正式知识。
+513-`,
+--
+604-    }
+605-    if ((req.get("authorization") || "") !== "Bearer " + token) {
+606-        return res.status(401).json({ status: "error", rawLog: "Unauthorized HeartBeat start request." });
+607-    }
+608-    if (heartbeatStartInProgress) {
+609-        return res.status(202).json({ status: "starting", heartbeat: "start_in_progress" });
+610-    }
+611-
+612-    const heartbeatPath = path.resolve(__dirname, "heartbeat", "heartbeat.js");
+613-    const root = path.resolve(__dirname, "..");
+614-    const rawChunks = [];
+615-    try {
+616:        const { readdir } = await import("node:fs/promises");
+617-        const entries = await readdir("/proc", { withFileTypes: true });
+618-        for (const entry of entries) {
+619-            if (!entry.isDirectory() || !/^\d+$/.test(entry.name)) continue;
+620-            try {
+621-                const args = (await readFile("/proc/" + entry.name + "/cmdline", "utf8")).split("\0").filter(Boolean);
+622-                if (args.includes(heartbeatPath)) {
+623-                    return res.json({ status: "ok", heartbeat: "already_running", pid: Number(entry.name) });
+624-                }
+625-            } catch {}
+626-        }
+627-
+628-        heartbeatStartInProgress = true;
+629-        const child = spawn(process.execPath, [heartbeatPath], {
+630-            cwd: root, detached: true, stdio: ["ignore", "pipe", "pipe"]
+631-        });
+632-        let settled = false;
+633-        const finish = (status, payload) => {
+634-            if (settled) return;
+635-            settled = true;
+636-            heartbeatStartInProgress = false;
+637-            if (!res.headersSent) res.status(status).json(payload);
+638-        };
+639-        for (const stream of [child.stdout, child.stderr]) {
+640-            if (!stream) continue;
+[stdout] 
+[stdout] === Shell Bridge server entry and startup ===
+[stdout] import { spawn } from "node:child_process";
+import { dropboxFetch } from "./dropbox_token.js";
+import { publishShellFloatState, appendShellFloatOutput } from "./shell_float.js";
+
+/*
+ * ============================================================
+ * Shell Bridge
+ *
+ * Dropbox inbox
+ *      ↓
+ * processing
+ *      ↓
+ * Shell
+ *      ↓
+ * outbox
+ *
+ * archive = 上一次同编号的 outbox
+ *
+ * Codex：不使用
+ * Replit Agent：不使用
+ * ============================================================
+ */
+
+const DROPBOX_API = "https://api.dropboxapi.com/2";
+const DROPBOX_CONTENT = "https://content.dropboxapi.com/2";
+
+const POLL_INTERVAL = 3000;
+
+const PATHS = {
+  inbox: "/inbox",
+  processing: "/processing",
+  outbox: "/outbox",
+  archive: "/archive",
+};
+
+let processingTask = false;
+
+
+/*
+ * ============================================================
+ * RAW LOGGER
+ *
+ * Console 和 outbox 使用同一份 rawLog。
+ * 不重新拼接，不使用 logs.join()。
+ * ============================================================
+ */
+
+function createRawLogger(onWrite = null) {
+  let rawLog = "";
+
+  function write(value = "") {
+    const text = String(value);
+
+    rawLog += text;
+
+    process.stdout.write(text);
+    if (typeof onWrite === "function") {
+      try { onWrite(text); } catch {}
+    }
+  }
+
+  function line(value = "") {
+    write(`${String(value)}\n`);
+  }
+
+  function get() {
+    return rawLog;
+  }
+
+  return {
+    write,
+    line,
+    get,
+  };
+}
+
+
+/*
+ * ============================================================
+ * DROPBOX RPC
+ * ============================================================
+ */
+
+async function dropboxRpc(endpoint, body) {
+  const response = await dropboxFetch(
+    `${DROPBOX_API}${endpoint}`,
+    {
+      method: "POST",
+      headers: {
+                "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    }
+  );
+
+  const text = await response.text();
+
+  if (!response.ok) {
+    throw new Error(
+      `Dropbox RPC ${endpoint} ${response.status}: ${text}`
+    );
+  }
+
+  if (!text) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+
+/*
+ * ============================================================
+ * DROPBOX DOWNLOAD
+ *
+ * metadata
+ * ↓
+ * temporary link
+ * ↓
+ * fetch
+ *
+ * 这个读取方式之前已经实际成功。
+ * ============================================================
+ */
+
+async function dropboxDownload(path) {
+  const metadata = await dropboxRpc(
+    "/files/get_metadata",
+    {
+      path,
+    }
+  );
+
+  if (!metadata?.id) {
+    throw new Error(
+      `Dropbox metadata 没有返回 file id: ${JSON.stringify(
+        metadata
+      )}`
+    );
+  }
+
+  const temporary = await dropboxRpc(
+    "/files/get_temporary_link",
+    {
+      path: metadata.id,
+    }
+  );
+
+  if (!temporary?.link) {
+    throw new Error(
+      `Dropbox temporary link 获取失败: ${JSON.stringify(
+        temporary
+      )}`
+    );
+  }
+
+  const response = await fetch(
+    temporary.link
+  );
+
+  const buffer = Buffer.from(
+    await response.arrayBuffer()
+  );
+
+  if (!response.ok) {
+    throw new Error(
+      `Dropbox temporary download ${response.status}: ${buffer.toString(
+        "utf8"
+      )}`
+    );
+  }
+
+  return buffer.toString("utf8");
+}
+
+
+/*
+ * ============================================================
+ * DROPBOX UPLOAD
+ *
+ * 使用 Dropbox Content API。
+ *
+ * 不做“上传后验证”。
+ *
+ * HTTP 非 2xx = 直接失败。
+ * ============================================================
+ */
+
+function encodeDropboxApiArg(value) {
+  return JSON.stringify(value).replace(
+    /[\u007f-\uffff]/g,
+    (char) =>
+      "\\u" +
+      char
+        .charCodeAt(0)
+        .toString(16)
+        .padStart(4, "0")
+  );
+}
+
+async function dropboxUpload(path, content) {
+  const arg = {
+    path,
+    mode: "overwrite",
+    autorename: false,
+    mute: true,
+    strict_conflict: false,
+  };
+
+  const response = await dropboxFetch(
+    `${DROPBOX_CONTENT}/files/upload`,
+    {
+      method: "POST",
+      headers: {
+                "Dropbox-API-Arg":[stdout]  encodeDropboxApiArg(arg),
+        "Content-Type": "application/octet-stream",
+      },
+      body: Buffer.from(content, "utf8"),
+    }
+  );
+
+  const text = await response.text();
+
+  if (!response.ok) {
+    throw new Error(
+      `Dropbox upload ${response.status}: ${text}`
+    );
+  }
+
+  return text;
+}
+
+
+/*
+ * ============================================================
+ * DROPBOX LIST
+ * ============================================================
+ */
+
+async function listFolder(path) {
+  const result = await dropboxRpc(
+    "/files/list_folder",
+    {
+      path,
+      recursive: false,
+      include_media_info: false,
+      include_deleted: false,
+    }
+  );
+
+  return result?.entries || [];
+}
+
+
+/*
+ * ============================================================
+ * DROPBOX MOVE
+ * ============================================================
+ */
+
+async function moveFile(fromPath, toPath) {
+  return await dropboxRpc(
+    "/files/move_v2",
+    {
+      from_path: fromPath,
+      to_path: toPath,
+      autorename: false,
+      allow_ownership_transfer: false,
+    }
+  );
+}
+
+
+/*
+ * ============================================================
+ * DROPBOX DELETE
+ * ============================================================
+ */
+
+async function deleteFile(path) {
+  return await dropboxRpc(
+    "/files/delete_v2",
+    {
+      path,
+    }
+  );
+}
+
+
+/*
+ * ============================================================
+ * DROPBOX EXISTS
+ *
+ * 这里只用于 archive / processing 的流程判断。
+ * 不是 upload 后验证。
+ * ============================================================
+ */
+
+async function fileExists(path) {
+  try {
+    const result = await dropboxRpc(
+      "/files/get_metadata",
+      {
+        path,
+      }
+    );
+
+    return Boolean(result?.id);
+  } catch {
+    return false;
+  }
+}
+
+
+/*
+ * ============================================================
+[stdout] 
+[stdout] === multi-task files ===
+[stdout] bridge/shell/multi-task/console.html
+bridge/shell/multi-task/main-recovery.log
+bridge/shell/multi-task/.quarantined-sources.json
+bridge/shell/multi-task/risk_coordinator.js
+bridge/shell/multi-task/.running-logs/S1589.txt.log
+bridge/shell/multi-task/.running-logs/S1590.txt.log
+bridge/shell/multi-task/.running-logs/S1601.txt.log
+bridge/shell/multi-task/.running-logs/S1610.txt.log
+bridge/shell/multi-task/.running-logs/S1631.txt.log
+bridge/shell/multi-task/.running-logs/S1633.txt.log
+bridge/shell/multi-task/.running-logs/S1644.txt.log
+bridge/shell/multi-task/.running-logs/S1721.txt.log
+bridge/shell/multi-task/.running-logs/S1723.txt.log
+bridge/shell/multi-task/.running-logs/S1724.txt.log
+bridge/shell/multi-task/.running-logs/S1768.txt.log
+bridge/shell/multi-task/.running-logs/S1974.txt.log
+bridge/shell/multi-task/.running-logs/S9001.txt.log
+bridge/shell/multi-task/.running-logs/S9002.txt.log
+bridge/shell/multi-task/server.js
+bridge/shell/multi-task/server.log
+bridge/shell/multi-task/shell_command.js
+bridge/shell/multi-task/shell_floats.js
+bridge/shell/multi-task/supervisor.js
+bridge/shell/multi-task/supervisor.log
+[stdout] 
+[stdout] === Shell Bridge related process references ===
+[stdout]   44522      28 /nix/store/ihhzx0x87685b3y3yv8fgdcm840h3ppz-nodejs-24.22.3/bin/node backend/server.js
+  44524      28 /nix/store/ihhzx0x87685b3y3yv8fgdcm840h3ppz-nodejs-24.22.3/bin/node backend/sync/tri_repo_supervisor.js run
+  65169   44522 /bin/bash -c #!/usr/bin/env bash set -u cd /home/runner/workspace/ai-agent || exit 90 echo "=== READ ONLY: ChatGPT raw prompt flow + standalone Shell Bridge architecture ===" echo echo "=== Prompt Master adapter: complete ===" sed -n '1,360p' backend/extension/AICortex/prompt_master/adaptor_chatgpt.js echo echo "=== ChatGPT provider: complete ===" sed -n '1,280p' backend/provider/chatgpt_prompt.js echo echo "=== OpenAI provider exports/call signatures ===" sed -n '1,240p' backend/provider/openai.js echo echo "=== ai_core imports and optimizePrompt callsite ===" sed -n '1,35p' backend/ai_core.js sed -n '290,370p' backend/ai_core.js echo echo "=== Shell Bridge entry points and package scripts ===" find bridge/shell -maxdepth 3 -type f -not -name '*.json' -print | sort grep -RInE 'bridge/shell|Shell Bridge|shell.*server|start.*shell|server.js' package.json backend/server.js bridge/shell 2>/dev/null | head -260 echo echo "=== backend/server.js shell bridge integration context ===" grep -n -B 12 -A 24 -E 'bridge/shell|shell.*start|start.*shell|import\(' backend/server.js echo echo "=== Shell Bridge server entry and startup ===" if [ -f bridge/shell/server.js ]; then sed -n '1,320p' bridge/shell/server.js; fi echo echo "=== multi-task files ===" find bridge/shell/multi-task -maxdepth 3 -type f -print 2>/dev/null | sort | head -100 echo echo "=== Shell Bridge related process references ===" ps -eo pid,ppid,args | grep -E '[b]ridge/shell|[b]ackend/server.js|[n]ode' | head -100 echo echo "=== package scripts ===" node -e "const p=require('./package.json'); console.log(JSON.stringify(p.scripts||{},null,2))" 2>&1 echo echo "=== END READ ONLY; no process changes ===" 
+  65341   44524 /nix/store/ihhzx0x87685b3y3yv8fgdcm840h3ppz-nodejs-24.22.3/bin/node --check /tmp/project-delivery-upload-KoCDZW/.validate-aa2aee71-2022-4dc3-b067-55fb6ae164b1.js
+[stdout] 
+=== package scripts ===
+[stdout] {
+  "start": "nohup node backend/heartbeat/supervisor-router.js >/dev/null 2>&1 & node backend/server.js",
+  "test": "node --test test/*.test.mjs"
+}
+[stdout] 
+=== END READ ONLY; no process changes ===
+
+[exit code] 0
+Progress: Completed
