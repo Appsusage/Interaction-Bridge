@@ -1,0 +1,16 @@
+cd /home/runner/workspace/ai-agent || exit 1
+set +e
+printf 'PM_CHATGPT_LIVE_FOCUSED_INSPECTION_BEGIN\n'
+printf '\n=== ADAPTER IMPORTS ===\n'
+nl -ba backend/extension/AICortex/prompt_master/adaptor_chatgpt.js | sed -n '1,18p'
+printf '\n=== ADAPTER OUTPUT AND PROVIDER CALL ===\n'
+nl -ba backend/extension/AICortex/prompt_master/adaptor_chatgpt.js | sed -n '540,660p'
+printf '\n=== CHATGPT PROMPT CURRENT FILE ===\n'
+nl -ba backend/extension/browser/chatgpt_prompt.js | sed -n '1,110p'
+printf '\n=== BROWSER SERVICE SESSION REGISTRATION / PAGE ACCESS ===\n'
+grep -n -E 'function listBrowserSessions|function getBrowserPage|export .*listBrowserSessions|export .*getBrowserPage|registerBrowserSession|sessionId|browserActivity' backend/extension/browser/browser_service.js | head -160
+printf '\n=== CHATGPT LIVE SESSION REGISTRATION ===\n'
+grep -n -E 'registerBrowserSession|started =|pageRef|sessionRef|registerBrowserSession\(' backend/extension/browser/chatgpt_live.js | tail -100
+printf '\n=== PROMPT CALLER RETURN HANDLING ===\n'
+nl -ba backend/ai_core.js | sed -n '315,440p'
+printf '\nPM_CHATGPT_LIVE_FOCUSED_INSPECTION_END\n'
