@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -u
+cd /home/runner/workspace/ai-agent || exit 90
+echo "=== S1994 READ ONLY: standalone Shell Bridge start design + Prompt Master payload ==="
+echo
+echo "=== shell_floats.js with line numbers ==="
+nl -ba bridge/shell/multi-task/shell_floats.js | sed -n '1,260p'
+echo
+echo "=== multi-task/server.js startup and listeners ==="
+grep -n -B 10 -A 24 -E 'listen\(|createServer|startServer|start\(|process\.on|setInterval|poll|export' bridge/shell/multi-task/server.js | head -300
+echo
+echo "=== multi-task/server.js first 260 lines ==="
+nl -ba bridge/shell/multi-task/server.js | sed -n '1,280p'
+echo
+echo "=== multi-task/supervisor.js ==="
+nl -ba bridge/shell/multi-task/supervisor.js | sed -n '1,280p'
+echo
+echo "=== multi-task/shell_command.js ==="
+nl -ba bridge/shell/multi-task/shell_command.js | sed -n '1,260p'
+echo
+echo "=== backend/server.js imports and shell route registrations ==="
+grep -n -B 12 -A 30 'installMultiTaskShellFloats\|shell-float\|shell/.*start\|shell.*status' backend/server.js
+echo
+echo "=== package and root-level launcher files ==="
+ls -la | head -80
+find . -maxdepth 2 -type f \( -iname '*shell*' -o -iname '*bridge*' \) -not -path './node_modules/*' -print | sort | head -160
+echo
+echo "=== adaptor callChatGPTLive / callOpenAI exact tail ==="
+grep -n -B 15 -A 35 'callChatGPTLive\|callOpenAI' backend/extension/AICortex/prompt_master/adaptor_chatgpt.js
+echo
+echo "=== Prompt Master adapter ending ==="
+tail -180 backend/extension/AICortex/prompt_master/adaptor_chatgpt.js
+echo
+echo "=== current relevant process tree ==="
+ps -eo pid,ppid,args | grep -E '[b]ridge/shell|[b]ackend/server.js|[m]ulti-task/server.js|[s]upervisor.js' | head -100
+echo
+echo "=== END READ ONLY ==="
