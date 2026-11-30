@@ -1,0 +1,175 @@
+[command]
+cd /home/runner/workspace/ai-agent || exit 1
+set -e
+printf 'PM_CHATGPT_PROMPT_MOVE_BEGIN\n'
+printf '\n=== PRECHECK ===\n'
+git status --short
+SOURCE='backend/extension/browser/chatgpt_prompt.js'
+TARGET='backend/provider/chatgpt_prompt.js'
+test -f "$SOURCE" || { echo "ERROR: source file missing: $SOURCE"; exit 10; }
+test ! -e "$TARGET" || { echo "ERROR: target already exists; refusing overwrite: $TARGET"; exit 11; }
+printf '\n=== REFERENCES BEFORE MOVE ===\n'
+grep -R -n --include='*.js' --include='*.mjs' --include='*.cjs' 'chatgpt_prompt' backend || true
+printf '\n=== MOVE FILE AND UPDATE ONLY IMPORT PATHS RESOLVING TO OLD FILE ===\n'
+mkdir -p backend/provider
+mv "$SOURCE" "$TARGET"
+python3 - <<'PY'
+from pathlib import Path
+import os, re
+root = Path("backend")
+old = (Path("backend/extension/browser/chatgpt_prompt.js")).resolve()
+new = (Path("backend/provider/chatgpt_prompt.js")).resolve()
+changed = []
+pattern = re.compile(r"""(['"])(\.{1,2}/[^'"]*chatgpt_prompt\.js)\1""")
+for path in root.rglob("*"):
+    if not path.is_file() or path.suffix not in {".js", ".mjs", ".cjs"}:
+        continue
+    try:
+        text = path.read_text()
+    except Exception:
+        continue
+    def replace(match):
+        spec = match.group(2)
+        resolved = (path.parent / spec).resolve()
+        if resolved != old:
+            return match.group(0)
+        rel = os.path.relpath(new, path.parent.resolve()).replace(os.sep, "/")
+        if not rel.startswith("."):
+            rel = "./" + rel
+        return match.group(1) + rel + match.group(1)
+    updated = pattern.sub(replace, text)
+    if updated != text:
+        path.write_text(updated)
+        changed.append(str(path))
+print("UPDATED_IMPORT_FILES:")
+for p in changed: print(p)
+print("TOTAL_UPDATED:", len(changed))
+PY
+printf '\n=== VERIFY REFERENCES ===\n'
+grep -R -n --include='*.js' --include='*.mjs' --include='*.cjs' 'chatgpt_prompt' backend || true
+printf '\n=== VERIFY SOURCE/TARGET ===\n'
+test ! -e "$SOURCE"
+test -f "$TARGET"
+printf 'OLD_PATH_ABSENT=YES\nNEW_PATH_PRESENT=YES\n'
+printf '\n=== SYNTAX CHECK TARGET ===\n'
+node --check "$TARGET"
+
+[streams]
+[stdout] PM_CHATGPT_PROMPT_MOVE_BEGIN
+
+=== PRECHECK ===
+[stdout]  M ../.replit
+ M backend/ai_core.js
+ M backend/console_live.js
+ M backend/devices/ebo/ebo_connection.js
+ M backend/extension/browser/browser_live.js
+ M backend/extension/browser/browser_service.js
+ M backend/extension/browser/chatgpt_live.js
+ M backend/extension/nexus.js
+ M backend/memory.json
+ M backend/server.js
+ M bridge/shell/.dropbox_token_cache.json
+ M bridge/shell/server.js
+ M frontend/app.js
+ M frontend/backend-console-viewer.css
+ M frontend/backend-console-viewer.js
+ M frontend/browser-live-viewer.js
+ M frontend/index.html
+ M frontend/style.css
+?? ../.ai-agent-tri-repo-runtime/
+?? ../.browser-experience-backups/
+?? ../.ebo-abi-backup-2avy7L/
+?? ../.ebo-connection-fix-backup-qZjZhH/
+?? ../.ebo-sync-backup-l5paH2/
+?? ../.gen-sync-backups/
+?? ../.gen-sync-cache/
+?? ../.gen-sync-state.json
+?? ../.migration-sync-cache/
+?? .chatgpt-profile-desktop/
+?? .gitattributes
+?? .gitignore
+?? README.md
+?? backend/backup/
+?? backend/devices/ebo/android_bridge/
+?? backend/devices/ebo/ebo_connection.test.js
+?? backend/devices/ebo/ebo_p2p_readiness.js
+?? backend/devices/ebo/ebo_relay_server.js
+?? backend/devices/ebo/research/
+?? backend/devices/ebo/reverse/
+?? backend/extension/3D_viewer.js
+?? backend/extension/3D_viewer.test.js
+?? backend/extension/AICortex/prompt_master/adaptor_chatgpt.js
+?? backend/extension/browser/chatgpt/
+?? backend/extension/browser/chatgpt_live.js.bak-before-auth-detection-fix
+?? backend/extension/browser/chatgpt_live.js.bak-before-auth-detection-v2
+?? backend/extension/browser/chatgpt_live.js.bak-before-auth-probe-order-v5
+?? backend/extension/browser/chatgpt_live.js.bak-before-auth-probe-v4
+?? backend/extension/browser/chatgpt_live.js.bak-before-auth-session-probe-v3
+?? backend/extension/browser/chatgpt_live.js.bak-before-callback-recovery
+?? backend/extension/browser/chatgpt_live.js.bak-before-chatgpt-live-owned-desktop
+?? backend/extension/browser/chatgpt_live.js.bak-before-encrypted-session-restore
+?? backend/extension/browser/chatgpt_live.js.bak-before-live-monitor
+?? backend/extension/browser/chatgpt_live.js.bak-before-manual-login-monitor-v1
+?? backend/extension/browser/chatgpt_live.js.bak-before-persistent-desktop-fix-v2
+?? backend/extension/browser/chatgpt_live.js.bak-before-restore-wait-v2
+?? backend/extension/browser/chatgpt_live.js.bak-before-reuse-v3
+?? backend/extension/browser/chatgpt_live.js.bak-before-vault-path-v2
+?? backend/extension/browser/chatgpt_live.js.pre-rollback-20261123130642
+?? backend/extension/browser/chatgpt_prompt.js
+?? backend/extension/browser/experience/
+?? backend/extension/navigation/
+?? backend/extension/pet/
+?? backend/location/
+?? backend/migration/
+?? backend/profile/
+?? backend/props/
+?? backend/sync/
+?? backend/vision/
+?? bridge/shell/multi-task/
+?? bridge/shell/shell_float.js
+?? capabilities/navigation/
+?? capabilities/vision/
+?? frontend/browser-live-viewer.js.bak-session-reconnect
+?? frontend/ebo/
+?? frontend/shell-float-state.json
+?? frontend/shell-float.js
+?? frontend/shell-multi-floats.js
+?? test/ebo_bridge.test.mjs
+?? test/ebo_p2p_readiness.test.mjs
+?? test/ebo_phone_tunnel.test.mjs
+?? test/ebo_tunnel_hmac.test.mjs
+?? test/vision_accuracy.test.mjs
+?? test/vision_cache.test.mjs
+?? test/vision_camera.test.cjs
+?? test/vision_details.test.mjs
+?? test/vision_grounding.test.mjs
+?? test/vision_grounding_browser.cjs
+?? test/vision_layout.test.mjs
+?? test/vision_motion.test.mjs
+?? test/vision_props.test.mjs
+?? test/vision_recognition.test.mjs
+?? test/vision_snapshot.test.mjs
+?? test/vision_speed.test.mjs
+?? test/vision_target_lock.test.mjs
+?? test/vision_tracking_browser.cjs
+?? ../gen-bootstrap.QXOKgc6O/
+[stdout] 
+=== REFERENCES BEFORE MOVE ===
+[stdout] backend/extension/AICortex/prompt_master/adaptor_chatgpt.js:1:import { callChatGPTLive } from "../../browser/chatgpt_prompt.js";
+[stdout] 
+=== MOVE FILE AND UPDATE ONLY IMPORT PATHS RESOLVING TO OLD FILE ===
+[stdout] UPDATED_IMPORT_FILES:
+backend/extension/AICortex/prompt_master/adaptor_chatgpt.js
+TOTAL_UPDATED: 1
+[stdout] 
+=== VERIFY REFERENCES ===
+[stdout] backend/extension/AICortex/prompt_master/adaptor_chatgpt.js:1:import { callChatGPTLive } from "../../../provider/chatgpt_prompt.js";
+[stdout] 
+=== VERIFY SOURCE/TARGET ===
+[stdout] OLD_PATH_ABSENT=YES
+NEW_PATH_PRESENT=YES
+
+=== SYNTAX CHECK TARGET ===
+
+[exit code] 0
+Progress: Completed
