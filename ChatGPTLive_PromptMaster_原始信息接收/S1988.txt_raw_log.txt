@@ -1,0 +1,1076 @@
+[command]
+cd /home/runner/workspace/ai-agent || exit 1
+set +e
+printf 'PM_CHATGPT_LIVE_SOURCE_INSPECTION_BEGIN\n'
+printf '\n=== WORKTREE ===\n'
+git status --short 2>&1
+printf '\n=== AI CORE IMPORTS AND PROMPT MASTER CALL ===\n'
+grep -n -E 'optimizePrompt|callOpenAI|adaptor_chatgpt|steward|chatgpt' backend/ai_core.js 2>&1
+printf '\n=== AI CORE RELEVANT SOURCE ===\n'
+nl -ba backend/ai_core.js | sed -n '1,100p;270,370p'
+printf '\n=== PROMPT MASTER ADAPTER FILES ===\n'
+find backend/extension -type f \( -iname '*adapter*chatgpt*' -o -iname '*adaptor*chatgpt*' -o -iname 'chatgpt_prompt.js' -o -iname 'chatgpt_live.js' -o -iname 'openai.js' \) -print 2>&1
+printf '\n=== PROMPT MASTER CALL REFERENCES ===\n'
+grep -R -n -E 'callOpenAI|callChatGPTLive|optimizePrompt' backend/extension/AICortex backend/extension/browser backend/provider 2>/dev/null | head -240
+printf '\n=== CHATGPT PROMPT SOURCE ===\n'
+if [ -f backend/extension/browser/chatgpt_prompt.js ]; then nl -ba backend/extension/browser/chatgpt_prompt.js | sed -n '1,260p'; fi
+printf '\n=== CHATGPT LIVE SOURCE ===\n'
+if [ -f backend/extension/browser/chatgpt_live.js ]; then nl -ba backend/extension/browser/chatgpt_live.js | sed -n '1,260p'; fi
+printf '\n=== CHATGPT ADAPTER SOURCE ===\n'
+find backend/extension -type f \( -iname '*adapter*chatgpt*' -o -iname '*adaptor*chatgpt*' \) -print -exec sh -c 'echo --- $1; nl -ba "$1" | sed -n "1,260p"' _ {} \;
+printf '\n=== OPENAI PROVIDER SOURCE ===\n'
+if [ -f backend/provider/openai.js ]; then nl -ba backend/provider/openai.js | sed -n '1,220p'; fi
+printf '\n=== SERVER CHAT ROUTE ===\n'
+grep -n -E 'app\.(post|get)\(.*/chat|askAI\(' backend/server.js 2>&1
+printf '\nPM_CHATGPT_LIVE_SOURCE_INSPECTION_END\n'
+
+[streams]
+[stdout] PM_CHATGPT_LIVE_SOURCE_INSPECTION_BEGIN
+
+=== WORKTREE ===
+[stdout]  M ../.replit
+ M backend/ai_core.js
+ M backend/console_live.js
+ M backend/devices/ebo/ebo_connection.js
+ M backend/extension/browser/browser_live.js
+ M backend/extension/browser/browser_service.js
+ M backend/extension/browser/chatgpt_live.js
+ M backend/extension/nexus.js
+ M backend/memory.json
+ M backend/server.js
+ M bridge/shell/.dropbox_token_cache.json
+ M bridge/shell/server.js
+ M frontend/app.js
+ M frontend/backend-console-viewer.css
+ M frontend/backend-console-viewer.js
+ M frontend/browser-live-viewer.js
+ M frontend/index.html
+ M frontend/style.css
+?? ../.ai-agent-tri-repo-runtime/
+?? ../.browser-experience-backups/
+?? ../.ebo-abi-backup-2avy7L/
+?? ../.ebo-connection-fix-backup-qZjZhH/
+?? ../.ebo-sync-backup-l5paH2/
+?? ../.gen-sync-backups/
+?? ../.gen-sync-cache/
+?? ../.gen-sync-state.json
+?? ../.migration-sync-cache/
+?? .chatgpt-profile-desktop/
+?? .gitattributes
+?? .gitignore
+?? README.md
+?? backend/backup/
+?? backend/devices/ebo/android_bridge/
+?? backend/devices/ebo/ebo_connection.test.js
+?? backend/devices/ebo/ebo_p2p_readiness.js
+?? backend/devices/ebo/ebo_relay_server.js
+?? backend/devices/ebo/research/
+?? backend/devices/ebo/reverse/
+?? backend/extension/3D_viewer.js
+?? backend/extension/3D_viewer.test.js
+?? backend/extension/AICortex/prompt_master/adaptor_chatgpt.js
+?? backend/extension/browser/chatgpt/
+?? backend/extension/browser/chatgpt_live.js.bak-before-auth-detection-fix
+?? backend/extension/browser/chatgpt_live.js.bak-before-auth-detection-v2
+?? backend/extension/browser/chatgpt_live.js.bak-before-auth-probe-order-v5
+?? backend/extension/browser/chatgpt_live.js.bak-before-auth-probe-v4
+?? backend/extension/browser/chatgpt_live.js.bak-before-auth-session-probe-v3
+?? backend/extension/browser/chatgpt_live.js.bak-before-callback-recovery
+?? backend/extension/browser/chatgpt_live.js.bak-before-chatgpt-live-owned-desktop
+?? backend/extension/browser/chatgpt_live.js.bak-before-encrypted-session-restore
+?? backend/extension/browser/chatgpt_live.js.bak-before-live-monitor
+?? backend/extension/browser/chatgpt_live.js.bak-before-manual-login-monitor-v1
+?? backend/extension/browser/chatgpt_live.js.bak-before-persistent-desktop-fix-v2
+?? backend/extension/browser/chatgpt_live.js.bak-before-restore-wait-v2
+?? backend/extension/browser/chatgpt_live.js.bak-before-reuse-v3
+?? backend/extension/browser/chatgpt_live.js.bak-before-vault-path-v2
+?? backend/extension/browser/chatgpt_live.js.pre-rollback-20261123130642
+?? backend/extension/browser/chatgpt_prompt.js
+?? backend/extension/browser/experience/
+?? backend/extension/navigation/
+?? backend/extension/pet/
+?? backend/location/
+?? backend/migration/
+?? backend/profile/
+?? backend/props/
+?? backend/sync/
+?? backend/vision/
+?? bridge/shell/multi-task/
+?? bridge/shell/shell_float.js
+?? capabilities/navigation/
+?? capabilities/vision/
+?? frontend/browser-live-viewer.js.bak-session-reconnect
+?? frontend/ebo/
+?? frontend/shell-float-state.json
+?? frontend/shell-float.js
+?? frontend/shell-multi-floats.js
+?? test/ebo_bridge.test.mjs
+?? test/ebo_p2p_readiness.test.mjs
+?? test/ebo_phone_tunnel.test.mjs
+?? test/ebo_tunnel_hmac.test.mjs
+?? test/vision_accuracy.test.mjs
+?? test/vision_cache.test.mjs
+?? test/vision_camera.test.cjs
+?? test/vision_details.test.mjs
+?? test/vision_grounding.test.mjs
+?? test/vision_grounding_browser.cjs
+?? test/vision_layout.test.mjs
+?? test/vision_motion.test.mjs
+?? test/vision_props.test.mjs
+?? test/vision_recognition.test.mjs
+?? test/vision_snapshot.test.mjs
+?? test/vision_speed.test.mjs
+?? test/vision_target_lock.test.mjs
+?? test/vision_tracking_browser.cjs
+?? ../gen-bootstrap.QXOKgc6O/
+[stdout] 
+=== AI CORE IMPORTS AND PROMPT MASTER CALL ===
+[stdout] 2:    optimizePrompt
+4:from "./extension/AICortex/prompt_master/adaptor_chatgpt.js";
+322:await optimizePrompt(
+[stdout] 
+=== AI CORE RELEVANT SOURCE ===
+[stdout]      1	import {
+     2	    optimizePrompt
+     3	}
+     4	from "./extension/AICortex/prompt_master/adaptor_chatgpt.js";
+     5	
+     6	
+     7	import {
+     8	searchUpgradeExperience
+     9	}
+    10	from "./extension/upgrade/upgrade_memory.js";
+    11	
+    12	
+    13	import {
+    14	loadToolPrompts
+    15	}
+    16	from "./tool_prompt_loader.js";
+    17	
+    18	
+    19	import {
+    20	    analyzeIntent
+    21	}
+    22	from "./intent.js";
+    23	
+    24	
+    25	import {
+    26	    autoLearn
+    27	}
+    28	from "./learning.js";
+    29	
+    30	
+    31	import {
+    32	    loadMemory,
+    33	    saveMemory,
+    34	    saveConversation
+    35	}
+    36	from "./memory.js";
+    37	
+    38	
+    39	import { askRouter } from "./ai_router.js";
+    40	
+    41	
+    42	import {
+    43	    parseAIResponse
+    44	}
+    45	from "./router/response_parser.js";
+    46	
+    47	
+    48	import {
+    49	    getObsidianContext
+    50	}
+    51	from "./extension/obsidian/obsidian_connector.js";
+    52	
+    53	
+    54	import {
+    55	loadPrompt
+    56	} from "./prompt_loader.js";
+    57	
+    58	
+    59	import {
+    60	toolManifest
+    61	}
+    62	from "./tools/tool_manifest.js";
+    63	
+    64	
+    65	
+    66	const baseSystem = [
+    67	
+    68	loadPrompt(
+    69	"./system_prompts/Static_Prompt/profile.md"
+    70	),
+    71	
+    72	loadPrompt(
+    73	"./system_prompts/Static_Prompt/core_behavior.md"
+    74	),
+    75	
+    76	loadPrompt(
+    77	"./system_prompts/Static_Prompt/plans/info.md"
+    78	),
+    79	
+    80	loadPrompt(
+    81	"./system_prompts/Static_Prompt/conscious_being/consciousness.md"
+    82	),
+    83	
+    84	loadPrompt(
+    85	"./system_prompts/Static_Prompt/story_line.md"
+    86	),
+    87	
+    88	loadPrompt(
+    89	"./system_prompts/Static_Prompt/autonomy.md"
+    90	),
+    91	
+    92	loadPrompt(
+    93	"./system_prompts/Dynamic_Prompt/devices/ebo.md"
+    94	)
+    95	
+    96	].join("\n\n");
+    97	
+    98	
+    99	export async function askAI(
+   100	    message, 
+   270	- 不用报地方名，除非是检测到位置是在国外，国外指的是马来西亚以外的国家。
+   271	
+   272	字符长度限制：
+   273	
+   274	如果 stage 为 short：
+   275	回复长度限制 3-20 字。
+   276	
+   277	
+   278	如果 stage 为 middle：
+   279	回复长度限制 3-100 字。
+   280	
+   281	
+   282	如果 stage 为 long：
+   283	回复长度限制 3-300 字。
+   284	
+   285	
+   286	参考最近20条上下文：
+   287	避免生成相同句子或近似重复表达。
+   288	
+   289	`
+   290	:
+   291	null}
+   292	
+   293	
+   294	运行模式:
+   295	
+   296	${mode || "chat"}
+   297	
+   298	`;
+   299	
+   300	
+   301	
+   302	const prompt = {
+   303	
+   304	system,
+   305	
+   306	context,
+   307	
+   308	message,
+   309	
+   310	mode,
+   311	
+   312	autonomyContext,
+   313	
+   314	predictionContext,
+   315	conversationHistory: memory.messages?.slice(-20) || [],
+   316	shellCommand: options.shellCommand
+   317	
+   318	};
+   319	
+   320	
+   321	    const masterResult =
+   322	await optimizePrompt(
+   323	prompt
+   324	);
+   325	
+   326	if (typeof options.shellCommand === "string" && options.shellCommand.trim()) {
+   327	    let shellExecution;
+   328	    if (options.approveShellExecution !== true) {
+   329	        shellExecution = {
+   330	            dispatched: false,
+   331	            completed: false,
+   332	            reason: "approval_required"
+   333	        };
+   334	    } else {
+   335	        shellExecution = await executeApprovedShellTask(
+   336	            masterResult.masterResult.preparedShellTask,
+   337	            {
+   338	                approved: true,
+   339	                command: options.shellCommand,
+   340	                taskType: masterResult.masterResult.taskType,
+   341	                timeoutMs: options.shellTimeoutMs
+   342	            }
+   343	        );
+   344	    }
+   345	
+   346	    const shellReply = shellExecution.completed
+   347	        ? shellExecution.rawLog
+   348	        : shellExecution.reason === "approval_required"
+   349	            ? "Shell Bridge 任务尚未执行：需要显式设置 approveShellExecution=true。"
+   350	            : shellExecution.reason === "result_timeout"
+   351	                ? "Shell Bridge 任务已投递，但等待执行结果超时。"
+   352	                : JSON.stringify(shellExecution);
+   353	
+   354	    const shellMasterResult = {
+   355	        ...masterResult,
+   356	        masterResult: {
+   357	            ...masterResult.masterResult,
+   358	            shellExecution
+   359	        }
+   360	    };
+   361	
+   362	    saveConversation({
+   363	        memory,
+   364	        message,
+   365	        reply: shellReply,
+   366	        masterResult: shellMasterResult
+   367	    });
+   368	
+   369	    if (mode === "chat") {
+   370	        autoLearn(memory, message, shellMasterResult);
+[stdout] 
+=== PROMPT MASTER ADAPTER FILES ===
+[stdout] backend/extension/browser/chatgpt_live.js
+backend/extension/browser/chatgpt_prompt.js
+backend/extension/AICortex/prompt_master/adaptor_chatgpt.js
+[stdout] 
+=== PROMPT MASTER CALL REFERENCES ===
+[stdout] backend/extension/AICortex/prompt_master/README.md:12:- cortex.js：本地认知入口，保留 optimizePrompt(input) 接口
+backend/extension/AICortex/prompt_master/README.md:23:- To attach a prepared task during local analysis, pass an explicit shellCommand field to optimizePrompt. Natural-language message text is never treated as executable command text.
+backend/extension/AICortex/prompt_master/adapter.js（保留）:6:callOpenAI
+backend/extension/AICortex/prompt_master/adapter.js（保留）:45:export async function optimizePrompt(input){
+backend/extension/AICortex/prompt_master/adapter.js（保留）:589:await callOpenAI(
+backend/extension/AICortex/prompt_master/adaptor_chatgpt.js:1:import { callChatGPTLive } from "../../browser/chatgpt_prompt.js";
+backend/extension/AICortex/prompt_master/adaptor_chatgpt.js:7:callOpenAI
+backend/extension/AICortex/prompt_master/adaptor_chatgpt.js:46:export async function optimizePrompt(input){
+backend/extension/AICortex/prompt_master/adaptor_chatgpt.js:590:await callChatGPTLive(
+backend/extension/AICortex/steward.js（保留）:6:callOpenAI
+backend/extension/AICortex/steward.js（保留）:45:export async function optimizePrompt(input){
+backend/extension/AICortex/steward.js（保留）:589:await callOpenAI(
+backend/extension/AICortex/steward.js（实验）:122:export async function optimizePrompt(input = {}) {
+backend/extension/AICortex/steward.js:108:export async function optimizePrompt(input = {}) {
+backend/extension/browser/chatgpt_prompt.js:24:export async function callChatGPTLive(optimizerPrompt, browser = { listBrowserSessions, getBrowserPage }) {
+backend/provider/openai.js:1:export async function callOpenAI(prompt){
+[stdout] 
+=== CHATGPT PROMPT SOURCE ===
+[stdout]      1	import { listBrowserSessions, getBrowserPage } from "./browser_service.js";
+     2	
+     3	let busy = false;
+     4	const composerSelector = '#prompt-textarea:visible,[data-testid="composer-input"]:visible';
+     5	const sendSelector = '[data-testid="send-button"]:visible,button[aria-label="Send prompt"]:visible,button[aria-label="Send message"]:visible';
+     6	const stopSelector = '[data-testid="stop-button"]:visible,button[aria-label="Stop generating"]:visible,button[aria-label="停止生成"]:visible';
+     7	const safeHost = url => { try { return new URL(url).origin === "https://chatgpt.com"; } catch { return false; } };
+     8	const signedOutName = /^(log in|sign in|sign up|sign up for free|登录|登入|注册|免費註冊)$/i;
+     9	async function signedOut(page) {
+    10	  return await page.getByRole("button", { name: signedOutName }).first().isVisible() ||
+    11	    await page.getByRole("link", { name: signedOutName }).first().isVisible();
+    12	}
+    13	async function snapshot(page, role) {
+    14	  const messages = page.locator('[data-message-author-role="' + role + '"]');
+    15	  const count = await messages.count();
+    16	  if (!count) return { count, id: null, text: "" };
+    17	  const last = messages.last();
+    18	  return { count, id: await last.getAttribute("data-message-id"), text: await last.innerText() };
+    19	}
+    20	const newer = (before, after) => after.count > before.count ||
+    21	  Boolean(after.id && before.id && after.id !== before.id);
+    22	const normalize = s => s.replace(/\r\n/g, "\n").trim();
+    23	
+    24	export async function callChatGPTLive(optimizerPrompt, browser = { listBrowserSessions, getBrowserPage }) {
+    25	  if (busy) throw new Error("ChatGPT Live is busy; do not resend");
+    26	  busy = true;
+    27	  try {
+    28	    const raw = typeof optimizerPrompt === "string" ? optimizerPrompt : JSON.stringify(optimizerPrompt, null, 2);
+    29	    if (typeof raw !== "string" || !raw.trim()) throw new Error("Empty Prompt Master prompt");
+    30	    const sessions = browser.listBrowserSessions().filter(s => safeHost(s.url));
+    31	    if (sessions.length !== 1) throw new Error("Expected exactly one existing ChatGPT Live session");
+    32	    const page = browser.getBrowserPage(sessions[0].sessionId);
+    33	    if (!safeHost(page.url()) || await signedOut(page)) throw new Error("ChatGPT Live requires normal login");
+    34	    const composer = page.locator(composerSelector).first();
+    35	    const send = page.locator(sendSelector).first();
+    36	    const stop = page.locator(stopSelector).first();
+    37	    if (!await composer.isVisible() || await stop.isVisible()) throw new Error("ChatGPT Live composer unavailable or generating");
+    38	    const draft = await composer.evaluate(el => "value" in el ? el.value : el.innerText);
+    39	    if (draft.trim()) throw new Error("Existing ChatGPT draft; refusing to overwrite");
+    40	    const beforeUser = await snapshot(page, "user");
+    41	    const beforeAssistant = await snapshot(page, "assistant");
+    42	    await composer.fill(raw);
+    43	    const inserted = await composer.evaluate(el => "value" in el ? el.value : el.innerText);
+    44	    if (normalize(inserted) !== normalize(raw)) throw new Error("Raw prompt was not preserved; not sent");
+    45	    await send.click({ timeout: 10000 });
+    46	    let stable = 0, previous = "", observedStop = false;
+    47	    for (let i = 0; i < 180; i++) {
+    48	      await page.waitForTimeout(1000);
+    49	      if (!safeHost(page.url()) || await signedOut(page)) throw new Error("ChatGPT Live session unavailable");
+    50	      const user = await snapshot(page, "user");
+    51	      const reply = await snapshot(page, "assistant");
+    52	      const generating = await stop.isVisible();
+    53	      if (generating) observedStop = true;
+    54	      const confirmedUser = newer(beforeUser, user) && normalize(user.text) === normalize(raw);
+    55	      if (!confirmedUser || !newer(beforeAssistant, reply) || !reply.text.trim() || generating) {
+    56	        stable = 0; previous = ""; continue;
+    57	      }
+    58	      const last = page.locator('[data-message-author-role="assistant"]').last();
+    59	      const copy = last.locator('xpath=ancestor::article[1]').locator('[data-testid="copy-turn-action-button"]:visible,button[aria-label="Copy"]:visible,button[aria-label="复制"]:visible').first();
+    60	      if (!observedStop && !await copy.isVisible()) continue;
+    61	      stable = reply.text === previous ? stable + 1 : 1;
+    62	      previous = reply.text;
+    63	      if (stable >= 3) return { text: reply.text };
+    64	    }
+    65	    throw new Error("ChatGPT Live reply not verified before timeout; do not resend automatically");
+    66	  } finally { busy = false; }
+    67	}
+[stdout] 
+=== CHATGPT LIVE SOURCE ===
+[stdout]      1	import { chromium } from "playwright";
+     2	import fs from "node:fs/promises";
+     3	import os from "node:os";
+     4	import { randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
+     5	import path from "node:path";
+     6	import { registerBrowserSession, closeBrowserSession, browserActivity } from "./browser_service.js";
+     7	import { createExperienceTracker } from "./experience/index.js";
+     8	
+     9	const CHATGPT_HOME = "https://chatgpt.com/";
+    10	const getLoginEmail = () => String(process.env.CHATGPT_LOGIN_EMAIL || "frankii.social911@gmail.com").trim();
+    11	const getProfileDir = () => process.env.CHATGPT_PROFILE_DIR || path.resolve(process.cwd(), ".chatgpt-profile");
+    12	const getExecutablePath = () => process.env.PLAYWRIGHT_EXECUTABLE_PATH || "/repl/tools/bin/chromium";
+    13	
+    14	// Runs in the remote ChatGPT page before application scripts. The phone browser
+    15	// supplies the microphone track over WebRTC; ChatGPT's playback is mixed back
+    16	// into the same WebRTC audio connection.
+    17	function installRemoteAudioBridge() {
+    18	  if (window.__aiAudioBridgeInstalled) return;
+    19	  const mediaDevices = navigator.mediaDevices;
+    20	  const originalGetUserMedia = mediaDevices && mediaDevices.getUserMedia
+    21	    ? mediaDevices.getUserMedia.bind(mediaDevices) : null;
+    22	  let peer = null;
+    23	  let audioContext = null;
+    24	  let destination = null;
+    25	  const connectedElements = new WeakSet();
+    26	  window.__aiAudioBridgeMicStream = null;
+    27	
+    28	  function ensureAudioGraph() {
+    29	    if (!audioContext) {
+    30	      audioContext = new AudioContext();
+    31	      destination = audioContext.createMediaStreamDestination();
+    32	    }
+    33	    document.querySelectorAll("audio,video").forEach(element => {
+    34	      if (connectedElements.has(element)) return;
+    35	      try {
+    36	        const source = audioContext.createMediaElementSource(element);
+    37	        source.connect(audioContext.destination);
+    38	        source.connect(destination);
+    39	        connectedElements.add(element);
+    40	      } catch {}
+    41	    });
+    42	    if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+    43	    return destination;
+    44	  }
+    45	
+    46	  const observer = new MutationObserver(() => {
+    47	    try { ensureAudioGraph(); } catch {}
+    48	  });
+    49	  function observeDocument() {
+    50	    if (document.documentElement) {
+    51	      try { observer.observe(document.documentElement, { childList: true, subtree: true }); } catch {}
+    52	    }
+    53	  }
+    54	  observeDocument();
+    55	  document.addEventListener("DOMContentLoaded", () => {
+    56	    observeDocument();
+    57	    try { ensureAudioGraph(); } catch {}
+    58	  }, { once: true });
+    59	  document.addEventListener("click", () => {
+    60	    ensureAudioGraph();
+    61	    if (audioContext && audioContext.state === "suspended") audioContext.resume().catch(() => {});
+    62	  }, true);
+    63	
+    64	  if (mediaDevices && originalGetUserMedia) {
+    65	    try {
+    66	      Object.defineProperty(mediaDevices, "getUserMedia", {
+    67	        configurable: true,
+    68	        writable: true,
+    69	        value: async constraints => {
+    70	          const remoteMic = window.__aiAudioBridgeMicStream;
+    71	          if (constraints && constraints.audio && remoteMic && remoteMic.getAudioTracks().length) {
+    72	            const tracks = remoteMic.getAudioTracks().map(track => track.clone());
+    73	            if (constraints.video) {
+    74	              const extra = await originalGetUserMedia({ audio: false, video: constraints.video });
+    75	              tracks.push(...extra.getVideoTracks());
+    76	            }
+    77	            return new MediaStream(tracks);
+    78	          }
+    79	          return originalGetUserMedia(constraints);
+    80	        }
+    81	      });
+    82	    } catch {}
+    83	  }
+    84	
+    85	  function waitForIce(pc) {
+    86	    if (pc.iceGatheringState === "complete") return Promise.resolve();
+    87	    return new Promise(resolve => {
+    88	      const timer = setTimeout(resolve, 12000);
+    89	      pc.addEventListener("icegatheringstatechange", () => {
+    90	        if (pc.iceGatheringState === "complete") {
+    91	          clearTimeout(timer);
+    92	          resolve();
+    93	        }
+    94	      });
+    95	    });
+    96	  }
+    97	
+    98	  window.__aiAudioBridge = {
+    99	    async acceptOffer(offer) {
+   100	      if (peer) { try { peer.close(); } catch {} }
+   101	      const graph = ensureAudioGraph();
+   102	      peer = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+   103	      peer.ontrack = event => {
+   104	        window.__aiAudioBridgeMicStream = event.streams[0] || new MediaStream([event.track]);
+   105	      };
+   106	      await peer.setRemoteDescription(offer);
+   107	      let transceiver = peer.getTransceivers().find(item => item.receiver && item.receiver.track && item.receiver.track.kind === "audio");
+   108	      if (!transceiver) transceiver = peer.addTransceiver("audio", { direction: "sendrecv" });
+   109	      transceiver.direction = "sendrecv";
+   110	      const outputTrack = graph.stream.getAudioTracks()[0];
+   111	      if (outputTrack) await transceiver.sender.replaceTrack(outputTrack);
+   112	      await peer.setLocalDescription(await peer.createAnswer());
+   113	      await waitForIce(peer);
+   114	      return { type: peer.localDescription.type, sdp: peer.localDescription.sdp };
+   115	    },
+   116	    close() {
+   117	      if (peer) { try { peer.close(); } catch {} peer = null; }
+   118	      window.__aiAudioBridgeMicStream = null;
+   119	    }
+   120	  };
+   121	  window.__aiAudioBridgeInstalled = true;
+   122	}
+   123	
+   124	let started = false;
+   125	let loginFlowActive = false;
+   126	let loginMonitorBusy = false;
+   127	let lastLoginAttemptSignature = "";
+   128	let lastLoginAttemptAt = 0;
+   129	let monitor = null;
+   130	let startupPromise = null;
+   131	let pageRef = null;
+   132	let sessionRef = null;
+   133	
+   134	const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+   135	// CHATGPT_SESSION_VAULT_V1: encrypted Playwright storageState, local-only.
+   136	// Kept outside the synced project and never written to logs or git.
+   137	// CHATGPT_VAULT_PATH_V2: use the same persistent filesystem as the Chromium profile.
+   138	const sessionVaultDir = path.join(getProfileDir(), ".chatgpt-live-private");
+   139	const sessionVaultKey = path.join(sessionVaultDir, "key.bin");
+   140	const sessionVaultData = path.join(sessionVaultDir, "session.enc");
+   141	let lastSessionSaveAt = 0;
+   142	let sessionSaveBusy = false;
+   143	async function sessionKey(create = false) {
+   144	  await fs.mkdir(sessionVaultDir, { recursive: true, mode: 0o700 });
+   145	  try {
+   146	    const key = await fs.readFile(sessionVaultKey);
+   147	    if (key.length !== 32) throw new Error("Invalid local session encryption key");
+   148	    return key;
+   149	  } catch (error) {
+   150	    if (!create || error.code !== "ENOENT") throw error;
+   151	    const key = randomBytes(32);
+   152	    try { await fs.writeFile(sessionVaultKey, key, { flag: "wx", mode: 0o600 }); }
+   153	    catch (e) { if (e.code !== "EEXIST") throw e; return fs.readFile(sessionVaultKey); }
+   154	    return key;
+   155	  }
+   156	}
+   157	async function saveAuthenticatedSession(page) {
+   158	  if (sessionSaveBusy || Date.now() - lastSessionSaveAt < 60000) return;
+   159	  if (!(await verifyAuthenticatedChatUI(page))) return;
+   160	  sessionSaveBusy = true;
+   161	  try {
+   162	    const state = await page.context().storageState({ indexedDB: true });
+   163	    const iv = randomBytes(12);
+   164	    const cipher = createCipheriv("aes-256-gcm", await sessionKey(true), iv);
+   165	    const encrypted = Buffer.concat([cipher.update(JSON.stringify(state), "utf8"), cipher.final()]);
+   166	    const tmp = sessionVaultData + ".tmp";
+   167	    await fs.writeFile(tmp, Buffer.concat([iv, cipher.getAuthTag(), encrypted]), { mode: 0o600 });
+   16[stdout] 8	    await fs.rename(tmp, sessionVaultData);
+   169	    lastSessionSaveAt = Date.now();
+   170	    emitStatus("完成", { step: "encrypted-session-saved", note: "已加密保存当前已验证的登录状态；不会记录认证内容。" });
+   171	  } catch (error) {
+   172	    // Avoid logging tokens or browser state.
+   173	    emitStatus("waiting", { step: "session-save-failed", reason: error.code || "storage-error" });
+   174	  } finally { sessionSaveBusy = false; }
+   175	}
+   176	async function loadSavedSession() {
+   177	  try {
+   178	    // Prefer persistent profile storage; migrate an older home-based vault only
+   179	    // if the persistent vault has not yet been created.
+   180	    const oldVaultDir = path.join(os.homedir(), ".chatgpt-live-private");
+   181	    try {
+   182	      await fs.access(sessionVaultData);
+   183	    } catch {
+   184	      try {
+   185	        const oldKey = await fs.readFile(path.join(oldVaultDir, "key.bin"));
+   186	        const oldData = await fs.readFile(path.join(oldVaultDir, "session.enc"));
+   187	        if (oldKey.length === 32 && oldData.length >= 29) {
+   188	          await fs.mkdir(sessionVaultDir, { recursive: true, mode: 0o700 });
+   189	          await fs.writeFile(sessionVaultKey, oldKey, { flag: "wx", mode: 0o600 });
+   190	          await fs.writeFile(sessionVaultData, oldData, { flag: "wx", mode: 0o600 });
+   191	        }
+   192	      } catch {}
+   193	    }
+   194	    const payload = await fs.readFile(sessionVaultData);
+   195	    if (payload.length < 29) return null;
+   196	    const decipher = createDecipheriv("aes-256-gcm", await sessionKey(false), payload.subarray(0,12));
+   197	    decipher.setAuthTag(payload.subarray(12,28));
+   198	    return JSON.parse(Buffer.concat([decipher.update(payload.subarray(28)),decipher.final()]).toString("utf8"));
+   199	  } catch { return null; }
+   200	}
+   201	async function restoreChatGPTSession() {
+   202	  // CHATGPT_RESTORE_DIAGNOSTICS_V1
+   203	  const state = await loadSavedSession();
+   204	  if (!state) { console.warn("[ChatGPTLive] restore: local session unavailable"); return null; }
+   205	  let browser;
+   206	  try {
+   207	    browser = await chromium.launch({
+   208	      headless: false, executablePath: getExecutablePath(),
+   209	      args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"]
+   210	    });
+   211	    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, storageState: state });
+   212	    try { await context.grantPermissions(["microphone"], { origin: CHATGPT_HOME }); } catch {}
+   213	    await context.addInitScript(installRemoteAudioBridge);
+   214	    const page = await context.newPage();
+   215	    await page.goto(CHATGPT_HOME, { waitUntil: "domcontentloaded", timeout: 30000 });
+   216	    // CHATGPT_RESTORE_WAIT_FOR_AUTH_V2: the SPA/auth session may load after DOMContentLoaded.
+   217	    // Do not abandon valid saved credentials on the very first UI paint.
+   218	    // Never navigate again, click login, or attempt to bypass security challenges.
+   219	    let restoredAuthenticated = false;
+   220	    for (let attempt = 0; attempt < 20; attempt++) {
+   221	      if (await verifyAuthenticatedChatUI(page).catch(() => false)) {
+   222	        restoredAuthenticated = true;
+   223	        break;
+   224	      }
+   225	      if (attempt < 19) await page.waitForTimeout(1500);
+   226	    }
+   227	    if (!restoredAuthenticated) {
+   228	      console.warn("[ChatGPTLive] restore: authenticated UI not confirmed");
+   229	      await browser.close().catch(() => {});
+   230	      return null;
+   231	    }
+   232	    return { browser, context, page };
+   233	  } catch {
+   234	    console.warn("[ChatGPTLive] restore: browser or navigation error");
+   235	    if (browser) await browser.close().catch(() => {});
+   236	    return null;
+   237	  }
+   238	}
+   239	
+   240	const chatgptExperience = createExperienceTracker({
+   241	  site: "chatgpt.com",
+   242	  goal: "login",
+   243	  directory: path.resolve(path.dirname(new URL(import.meta.url).pathname), "chatgpt/experience")
+   244	});
+   245	let previousRecordedStep = "";
+   246	let verifiedSessionLearned = false;
+   247	let attemptedStrategyId = "homepage-visible-login";
+   248	
+   249	// CHATGPT_AUTH_UI_DETECTION_V2
+   250	// Accept multiple actual ChatGPT account-menu variants, but never mistake
+   251	// the public anonymous composer for an authenticated chat.
+   252	async function verifyAuthenticatedChatUI(page) {
+   253	  const url = page.url();
+   254	  if (!/^https:\/\/chatgpt\.com(?:\/|$)/i.test(url) ||
+   255	      /\/api\/auth\/callback|\/auth\/login|__cf_chl/i.test(url)) return false;
+   256	  const title = await page.title().catch(() => "");
+   257	  if (/just a moment|verify you are human|security check|captcha/i.test(title)) return false;
+   258	  // CHATGPT_AUTH_PROBE_BEFORE_SIGNEDOUT_V5:
+   259	  // A transient signed-out splash may render before the account session finishes.
+   260	  // Only a positive official session API response can override that splash.
+
+=== CHATGPT ADAPTER SOURCE ===
+[stdout] backend/extension/AICortex/prompt_master/adaptor_chatgpt.js
+[stdout] --- backend/extension/AICortex/prompt_master/adaptor_chatgpt.js
+[stdout]      1	import { callChatGPTLive } from "../../browser/chatgpt_prompt.js";
+     2	import fs from "fs";
+     3	import path from "path";
+     4	
+     5	
+     6	import {
+     7	callOpenAI
+     8	}
+     9	from "../../../provider/openai.js";
+    10	
+    11	
+    12	
+    13	const skillPath =
+    14	path.resolve(
+    15	"backend/extension/AICortex/prompt_master/SKILL.md"
+    16	);
+    17	
+    18	
+    19	
+    20	function loadSkill(){
+    21	
+    22	try{
+    23	
+    24	return fs.readFileSync(
+    25	skillPath,
+    26	"utf-8"
+    27	);
+    28	
+    29	
+    30	}catch(error){
+    31	
+    32	console.error(
+    33	"读取 prompt-master SKILL失败:",
+    34	error.message
+    35	);
+    36	
+    37	
+    38	return "";
+    39	
+    40	}
+    41	
+    42	}
+    43	
+    44	
+    45	
+    46	export async function optimizePrompt(input){
+    47	
+    48	
+    49	const mode =
+    50	input.mode || "chat";
+    51	
+    52	
+    53	const skill =
+    54	loadSkill();
+    55	
+    56	
+    57	
+    58	const optimizerPrompt = {
+    59	
+    60	
+    61	system:`
+    62	
+    63	你是 Prompt Master。
+    64	你是属于 LLM 的理解层，所以你不能让 LLM 误解你是用户来回答你。
+    65	
+    66	你的任务不是回答用户。
+    67	
+    68	你的任务是理解当前输入来源，
+    69	分析环境、用户真正意图、话题提示词内容，
+    70	把上下文内容压缩整理成最终 LLM 可以理解的提示词。
+    71	
+    72	
+    73	官方规则：
+    74	
+    75	${skill.split("## PRIMACY ZONE")[0]}
+    76	
+    77	
+    78	当前模式：
+    79	
+    80	${mode}
+    81	
+    82	
+    83	模式规则：
+    84	
+    85	如果 mode = chat：
+    86	
+    87	这是用户真实输入。
+    88	分析用户真正意图和需求。
+    89	
+    90	
+    91	如果 mode = autonomy：
+    92	
+    93	这是 AI 自主行为。
+    94	不是用户要求。
+    95	
+    96	根据 AI 随机提供的话题规则，
+    97	帮助模型生成主动交流的内容。
+    98	
+    99	
+   100	如果 mode = typing_predict：
+   101	
+   102	这是用户尚未发送的输入。
+   103	
+   104	不是用户已经确认的信息。
+   105	
+   106	根据上下文预测用户可能表达方向。
+   107	
+   108	
+   109	不要把 AI 内部指令误认为用户需求。
+   110	
+   111	
+   112	`,
+   113	
+   114	
+   115	context:`
+   116	
+   117	系统信息：
+   118	
+   119	${input.system}
+   120	
+   121	
+   122	已有上下文：
+   123	
+   124	${input.context}
+   125	
+   126	
+   127	
+   128	${input.autonomyContext
+   129	?
+   130	`
+   131	AI自主话题：
+   132	
+   133	${JSON.stringify(
+   134	input.autonomyContext,
+   135	null,
+   136	2
+   137	)}
+   138	
+   139	`
+   140	:
+   141	""}
+   142	
+   143	
+   144	
+   145	${input.predictionContext
+   146	?
+   147	`
+   148	预测信息：
+   149	
+   150	${JSON.stringify(
+   151	input.predictionContext,
+   152	null,
+   153	2
+   154	)}
+   155	
+   156	`
+   157	:
+   158	""}
+   159	
+   160	
+   161	`,
+   162	
+   163	
+   164	message:`
+   165	
+   166	当前输入：
+   167	
+   168	${input.message || ""}
+   169	
+   170	
+   171	你的任务：
+   172	
+   173	你不是代表用户回答，必须明确让 AI 知道这是prompt master 整理出来用户真正的意图，不是用户直接发送到信息。
+   174	
+   175	你只负责分析当前输入类型，
+   176	为 LLM 提供正确上下文。
+   177	
+   178	
+   179	========================
+   180	type 类型判断
+   181	========================
+   182	
+   183	
+   184	type 只能选择：
+   185	
+   186	
+   187	user
+   188	
+   189	reply
+   190	
+   191	strike_up
+   192	
+   193	autonomy
+   194	
+   195	prediction
+   196	
+   197	
+   198	
+   199	========================
+   200	reply
+   201	========================
+   202	
+   203	
+   204	reply:
+   205	
+   206	表示用户或 AI 正在回应对方的上一句。
+   207	
+   208	
+   209	包括：
+   210	
+   211	- 回答 AI 问题
+   212	- AI 回应用户
+   213	- 延续当前话题
+   214	- 对 AI 建议做反馈
+   215	- 根据 AI 内容提出下一步问题
+   216	
+   217	
+   218	重要：
+   219	
+   220	只要用户是在回应 AI，
+   221	永远是 reply，或 AI 在回应用户也是 reply。
+   222	
+   223	
+   224	例如：
+   225	
+   226	AI:
+   227	私人AI助手需要先建立 memory 系统。
+   228	
+   229	
+   230	用户:
+   231	那 memory.js 应该怎么改？
+   232	
+   233	
+   234	输出：
+   235	
+   236	{
+   237	"type":"reply",
+   238	"id":"T001"
+   239	}
+   240	
+   241	
+   242	
+   243	========================
+   244	strike_up
+   245	========================
+   246	
+   247	
+   248	strike_up:
+   249	
+   250	表示用户主动开启新的、有长期价值的 topic。
+   251	
+   252	
+   253	必须满足：
+   254	
+   255	1.
+   256	用户主动提出。
+   257	
+   258	2.
+   259	不是回复 AI。
+   260	
+[stdout] 
+=== OPENAI PROVIDER SOURCE ===
+[stdout]      1	export async function callOpenAI(prompt){
+     2	
+     3	
+     4	const response = await fetch(
+     5	"https://api.openai.com/v1/chat/completions",
+     6	{
+     7	
+     8	method:"POST",
+     9	
+    10	headers:{
+    11	"Content-Type":"application/json",
+    12	"Authorization":
+    13	`Bearer ${process.env.OPENAI_API_KEY}`
+    14	},
+    15	
+    16	
+    17	body:JSON.stringify({
+    18	
+    19	model:"gpt-4o-mini",
+    20	
+    21	messages:[
+    22	
+    23	{
+    24	role:"system",
+    25	content:prompt.system
+    26	},
+    27	
+    28	{
+    29	role:"user",
+    30	content:
+    31	`
+    32	${prompt.context}
+    33	
+    34	用户问题：
+    35	${prompt.message}
+    36	`
+    37	}
+    38	
+    39	]
+    40	
+    41	})
+    42	
+    43	});
+    44	
+    45	
+    46	if(!response.ok){
+    47	
+    48	throw new Error(
+    49	"OpenAI失败:"+response.status
+    50	);
+    51	
+    52	}
+    53	
+    54	
+    55	const data =
+    56	await response.json();
+    57	
+    58	
+    59	console.log(
+    60	"\n===== OpenAI Token Usage ====="
+    61	);
+    62	
+    63	
+    64	console.log(
+    65	JSON.stringify(
+    66	data.usage,
+    67	null,
+    68	2
+    69	)
+    70	);
+    71	
+    72	
+    73	console.log(
+    74	"===== Token End =====\n"
+    75	);
+    76	
+    77	
+    78	const content =
+    79	data.choices[0].message.content;
+    80	
+    81	
+    82	try {
+    83	
+    84	    const clean =
+    85	    content
+    86	    .replace(/```json/g,"")
+    87	    .replace(/```/g,"")
+    88	    .trim();
+    89	
+    90	
+    91	    return JSON.parse(clean);
+    92	
+    93	
+    94	}
+    95	
+    96	
+    97	catch(error){
+    98	
+    99	
+   100	    return {
+   101	
+   102	        text:content,
+   103	
+   104	        autonomousAction:null
+   105	
+   106	    };
+   107	
+   108	
+   109	}
+   110	
+   111	
+   112	}
+[stdout] 
+=== SERVER CHAT ROUTE ===
+[stdout] 255:await askAI(
+727:await askAI(
+959:await askAI(
+1092:        await askAI(
+[stdout] 
+PM_CHATGPT_LIVE_SOURCE_INSPECTION_END
+
+[exit code] 0
+Progress: Completed
