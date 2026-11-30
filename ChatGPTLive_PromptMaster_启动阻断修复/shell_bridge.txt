@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -u
+cd /home/runner/workspace/ai-agent || exit 90
+echo "=== S1990 URGENT: repair moved ChatGPT provider import ==="
+TARGET="backend/provider/chatgpt_prompt.js"
+if [ ! -f "$TARGET" ]; then
+  echo "FAIL: target file missing: $TARGET"
+  exit 10
+fi
+python3 - <<'PY'
+from pathlib import Path
+p = Path("backend/provider/chatgpt_prompt.js")
+s = p.read_text()
+old = 'from "./browser_service.js"'
+new = 'from "../extension/browser/browser_service.js"'
+if new in s:
+    print("IMPORT_ALREADY_FIXED")
+elif old in s:
+    p.write_text(s.replace(old, new, 1))
+    print("IMPORT_UPDATED")
+else:
+    print("FAIL: expected import statement not found; no changes made")
+    raise SystemExit(11)
+PY
+PY_EXIT=$?
+echo "PATCH_EXIT=$PY_EXIT"
+if [ "$PY_EXIT" -ne 0 ]; then exit "$PY_EXIT"; fi
+echo
+echo "=== updated import ==="
+grep -n -B 2 -A 2 'browser_service.js' "$TARGET"
+echo
+echo "=== target syntax check ==="
+node --check "$TARGET"
+echo "PROVIDER_NODE_CHECK_EXIT=$?"
+echo
+echo "=== adaptor syntax check ==="
+node --check backend/extension/AICortex/prompt_master/adaptor_chatgpt.js
+echo "ADAPTOR_NODE_CHECK_EXIT=$?"
+echo
+echo "=== referenced browser service exists ==="
+test -f backend/extension/browser/browser_service.js
+echo "BROWSER_SERVICE_EXISTS_EXIT=$?"
+echo
+echo "=== confirm old wrong path is absent ==="
+test ! -e backend/provider/browser_service.js
+echo "OLD_WRONG_PATH_ABSENT_EXIT=$?"
+echo
+echo "=== git diff limited to target ==="
+git diff -- backend/provider/chatgpt_prompt.js
+echo
+echo "=== task complete; no server/browser restart performed ==="
