@@ -1,56 +1,14 @@
 #!/usr/bin/env bash
 set -u
 cd /home/runner/workspace/ai-agent || exit 90
-echo "=== READ ONLY: Prompt Master ChatGPT provider wiring ==="
-echo "PWD=$PWD"
-echo
-echo "=== git status (context only) ==="
-git status --short
-echo
-echo "=== provider/chatgpt_prompt.js ==="
-if [ -f backend/provider/chatgpt_prompt.js ]; then
-  sed -n '1,240p' backend/provider/chatgpt_prompt.js
-  echo "=== node --check provider file ==="
-  node --check backend/provider/chatgpt_prompt.js; echo "PROVIDER_NODE_CHECK_EXIT=$?"
-else
-  echo "MISSING: backend/provider/chatgpt_prompt.js"
-fi
-echo
-echo "=== adaptor_chatgpt.js ==="
-if [ -f backend/extension/AICortex/prompt_master/adaptor_chatgpt.js ]; then
-  sed -n '1,240p' backend/extension/AICortex/prompt_master/adaptor_chatgpt.js
-  node --check backend/extension/AICortex/prompt_master/adaptor_chatgpt.js
-  echo "ADAPTOR_NODE_CHECK_EXIT=$?"
-else
-  echo "MISSING: adaptor_chatgpt.js"
-fi
-echo
-echo "=== browser_service.js exports/session references ==="
-if [ -f backend/extension/browser/browser_service.js ]; then
-  grep -nE 'export|listBrowserSessions|getBrowserPage|session|page' backend/extension/browser/browser_service.js | head -160
-else
-  echo "MISSING: backend/extension/browser/browser_service.js"
-fi
-echo
-echo "=== resolve relative imports from provider file (no module execution) ==="
-python3 - <<'PY'
-import re
-from pathlib import Path
-f = Path("backend/provider/chatgpt_prompt.js")
-if not f.exists():
-    print("PROVIDER_FILE_MISSING")
-    raise SystemExit(0)
-s = f.read_text(errors="replace")
-for spec in re.findall(r'''(?:from\\s*|import\\s*)["']([^"']+)["']''', s):
-    if spec.startswith("."):
-        target = (f.parent / spec).resolve()
-        candidates = [target, Path(str(target)+".js"), target/"index.js"]
-        print(f"{spec} => " + ("RESOLVES " + str(next(x for x in candidates if x.exists())) if any(x.exists() for x in candidates) else "MISSING " + str(target)))
-    else:
-        print(f"{spec} => package/builtin (not checked)")
-PY
-echo
-echo "=== ai_core Prompt Master callsite ==="
-grep -n -B 8 -A 12 'optimizePrompt\|adaptor_chatgpt\|callOpenAI' backend/ai_core.js | head -180
-echo
-echo "=== END READ ONLY CHECK ==="
+echo "=== Prompt Master adapter full source ==="
+sed -n '1,520p' backend/extension/AICortex/prompt_master/adaptor_chatgpt.js
+echo "=== ai_core input construction and callsite ==="
+sed -n '270,345p' backend/ai_core.js
+echo "=== provider current source ==="
+sed -n '1,260p' backend/provider/chatgpt_prompt.js
+echo "=== relevant browser session exports ==="
+sed -n '120,205p' backend/extension/browser/browser_service.js
+echo "=== syntax checks ==="
+node --check backend/extension/AICortex/prompt_master/adaptor_chatgpt.js; echo "ADAPTER_CHECK=$?"
+node --check backend/provider/chatgpt_prompt.js; echo "PROVIDER_CHECK=$?"
