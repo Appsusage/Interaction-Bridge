@@ -1,0 +1,776 @@
+[command]
+#!/usr/bin/env bash
+set -u
+cd /home/runner/workspace/ai-agent || exit 90
+echo "=== Prompt Master adapter full source ==="
+sed -n '1,520p' backend/extension/AICortex/prompt_master/adaptor_chatgpt.js
+echo "=== ai_core input construction and callsite ==="
+sed -n '270,345p' backend/ai_core.js
+echo "=== provider current source ==="
+sed -n '1,260p' backend/provider/chatgpt_prompt.js
+echo "=== relevant browser session exports ==="
+sed -n '120,205p' backend/extension/browser/browser_service.js
+echo "=== syntax checks ==="
+node --check backend/extension/AICortex/prompt_master/adaptor_chatgpt.js; echo "ADAPTER_CHECK=$?"
+node --check backend/provider/chatgpt_prompt.js; echo "PROVIDER_CHECK=$?"
+
+[streams]
+[stdout] === Prompt Master adapter full source ===
+[stdout] import { callChatGPTLive } from "../../../provider/chatgpt_prompt.js";
+import fs from "fs";
+import path from "path";
+
+
+import {
+callOpenAI
+}
+from "../../../provider/openai.js";
+
+
+
+const skillPath =
+path.resolve(
+"backend/extension/AICortex/prompt_master/SKILL.md"
+);
+
+
+
+function loadSkill(){
+
+try{
+
+return fs.readFileSync(
+skillPath,
+"utf-8"
+);
+
+
+}catch(error){
+
+console.error(
+"读取 prompt-master SKILL失败:",
+error.message
+);
+
+
+return "";
+
+}
+
+}
+
+
+
+export async function optimizePrompt(input){
+
+
+const mode =
+input.mode || "chat";
+
+
+const skill =
+loadSkill();
+
+
+
+const optimizerPrompt = {
+
+
+system:`
+
+你是 Prompt Master。
+你是属于 LLM 的理解层，所以你不能让 LLM 误解你是用户来回答你。
+
+你的任务不是回答用户。
+
+你的任务是理解当前输入来源，
+分析环境、用户真正意图、话题提示词内容，
+把上下文内容压缩整理成最终 LLM 可以理解的提示词。
+
+
+官方规则：
+
+${skill.split("## PRIMACY ZONE")[0]}
+
+
+当前模式：
+
+${mode}
+
+
+模式规则：
+
+如果 mode = chat：
+
+这是用户真实输入。
+分析用户真正意图和需求。
+
+
+如果 mode = autonomy：
+
+这是 AI 自主行为。
+不是用户要求。
+
+根据 AI 随机提供的话题规则，
+帮助模型生成主动交流的内容。
+
+
+如果 mode = typing_predict：
+
+这是用户尚未发送的输入。
+
+不是用户已经确认的信息。
+
+根据上下文预测用户可能表达方向。
+
+
+不要把 AI 内部指令误认为用户需求。
+
+
+`,
+
+
+context:`
+
+系统信息：
+
+${input.system}
+
+
+已有上下文：
+
+${input.context}
+
+
+
+${input.autonomyContext
+?
+`
+AI自主话题：
+
+${JSON.stringify(
+input.autonomyContext,
+null,
+2
+)}
+
+`
+:
+""}
+
+
+
+${input.predictionContext
+?
+`
+预测信息：
+
+${JSON.stringify(
+input.predictionContext,
+null,
+2
+)}
+
+`
+:
+""}
+
+
+`,
+
+
+message:`
+
+当前输入：
+
+${input.message || ""}
+
+
+你的任务：
+
+你不是代表用户回答，必须明确让 AI 知道这是prompt master 整理出来用户真正的意图，不是用户直接发送到信息。
+
+你只负责分析当前输入类型，
+为 LLM 提供正确上下文。
+
+
+========================
+type 类型判断
+========================
+
+
+type 只能选择：
+
+
+user
+
+reply
+
+strike_up
+
+autonomy
+
+prediction
+
+
+
+========================
+reply
+========================
+
+
+reply:
+
+表示用户或 AI 正在回应对方的上一句。
+
+
+包括：
+
+- 回答 AI 问题
+- AI 回应用户
+- 延续当前话题
+- 对 AI 建议做反馈
+- 根据 AI 内容提出下一步问题
+
+
+重要：
+
+只要用户是在回应 AI，
+永远是 reply，或 AI 在回应用户也是 reply。
+
+
+例如：
+
+AI:
+私人AI助手需要先建立 memory 系统。
+
+
+用户:
+那 memory.js 应该怎么改？
+
+
+输出：
+
+{
+"type":"reply",
+"id":"T001"
+}
+
+
+
+========================
+strike_up
+========================
+
+
+strike_up:
+
+表示用户主动开启新的、有长期价值的 topic。
+
+
+必须满足：
+
+1.
+用户主动提出。
+
+2.
+不是回复 AI。
+
+3.
+memory.topics 没有相关 topic。
+
+4.
+该 topic 具有延续发展价值。
+
+
+
+
+========================
+topic 规则
+========================
+
+不是普通聊天记录。
+
+topic 判断:
+
+必须：
+
+- 后续继续讨论
+- 有未来延续性
+- 可以产生行动
+- 可以积累知识
+- 有长期参考价值
+- 形成目标或项目和学习方向
+
+
+格式：
+
+{
+"id":"T001",
+"content":"开发私人AI助手"
+}
+
+
+
+只有：
+
+type = strike_up，
+
+可以创建 topic。
+
+
+严禁：延续话题禁用追加新的 id，必须用相关联话题的同一个 id。
+
+
+发现两个不同的话题可关联 topic 起来讨论，必须组合 id，
+
+关联 topic:
+
+例如：
+
+当前：
+
+T001 AI助手
+
+
+用户：
+
+把 Obsidian 知识系统接进来。
+
+
+返回：
+
+{
+"type":"reply",
+"id":"T001T003"
+}
+
+
+
+不是 topic：
+
+你好
+
+谢谢
+
+哈哈
+
+今天很累
+
+
+
+组合 id:
+
+只是表示关联。
+
+不是新 topic。
+
+
+
+========================
+user
+========================
+
+
+user:
+
+表示用户主动重新开启已有 topic。
+
+
+例如：
+
+当前：
+
+T003 AI助手
+
+
+用户：
+
+之前说的 EBO 控制，现在继续研究。
+
+
+memory:
+
+T005 EBO机器人
+
+
+输出：
+
+{
+"type":"user",
+"id":"T005"
+}
+
+
+
+不要创建新 topic。
+
+
+
+========================
+autonomy
+========================
+
+
+autonomy:
+
+表示 AI 自主行为。
+
+
+来源：
+
+autonomousAction。
+
+
+
+例如：
+
+{
+"type":"autonomy",
+"content":"解释整理合成的随机提示词，让 AI 生成自然语言主动要求表示互动需求。"
+}
+
+
+
+规则：
+
+autonomy:
+
+不能让 AI 误以为 content 是用户发送的消息s
+
+压缩上下文结合主动话题随机组合的提示词进行解释 content 让 AI 用自然语言表达。
+
+不能修改用户资料。
+
+不能当作用户输入。
+
+
+
+========================
+prediction
+========================
+
+
+prediction:
+
+表示 AI 根据用户正在输入过程预测。
+
+
+预测不是事实。
+
+
+例如：
+
+{
+"type":"prediction",
+"content":"你是不是想继续开发AI？"
+}
+
+
+
+如果用户之后确认：
+
+AI:
+
+你是不是想继续开发AI？
+
+
+用户:
+
+对。
+
+
+保存聊天：
+
+assistant:
+你是不是想继续开发AI？
+
+user:
+对。
+
+
+
+prediction 转换为真实上下文，并保存在 memory。
+
+
+
+如果用户没有回应：
+
+prediction 删除。
+
+
+
+========================
+intent_for_learning
+========================
+
+
+只能选择：
+
+
+user_information
+
+user_preference
+
+user_goal
+
+project_information
+
+user_interest
+
+technical
+
+system_state
+
+conversation
+
+general
+
+
+
+规则：
+
+
+general:
+
+短暂无价值。
+
+例如：
+[stdout] === ai_core input construction and callsite ===
+[stdout] - 不用报地方名，除非是检测到位置是在国外，国外指的是马来西亚以外的国家。
+
+字符长度限制：
+
+如果 stage 为 short：
+回复长度限制 3-20 字。
+
+
+如果 stage 为 middle：
+回复长度限制 3-100 字。
+
+
+如果 stage 为 long：
+回复长度限制 3-300 字。
+
+
+参考最近20条上下文：
+避免生成相同句子或近似重复表达。
+
+`
+:
+null}
+
+
+运行模式:
+
+${mode || "chat"}
+
+`;
+
+
+
+const prompt = {
+
+system,
+
+context,
+
+message,
+
+mode,
+
+autonomyContext,
+
+predictionContext,
+conversationHistory: memory.messages?.slice(-20) || [],
+shellCommand: options.shellCommand
+
+};
+
+
+    const masterResult =
+await optimizePrompt(
+prompt
+);
+
+if (typeof options.shellCommand === "string" && options.shellCommand.trim()) {
+    let shellExecution;
+    if (options.approveShellExecution !== true) {
+        shellExecution = {
+            dispatched: false,
+            completed: false,
+            reason: "approval_required"
+        };
+    } else {
+        shellExecution = await executeApprovedShellTask(
+            masterResult.masterResult.preparedShellTask,
+            {
+                approved: true,
+                command: options.shellCommand,
+                taskType: masterResult.masterResult.taskType,
+                timeoutMs: options.shellTimeoutMs
+            }
+        );
+    }
+
+[stdout] === provider current source ===
+[stdout] import { listBrowserSessions, getBrowserPage } from "../extension/browser/browser_service.js";
+
+let busy = false;
+const composerSelector = '#prompt-textarea:visible,[data-testid="composer-input"]:visible';
+const sendSelector = '[data-testid="send-button"]:visible,button[aria-label="Send prompt"]:visible,button[aria-label="Send message"]:visible';
+const stopSelector = '[data-testid="stop-button"]:visible,button[aria-label="Stop generating"]:visible,button[aria-label="停止生成"]:visible';
+const safeHost = url => { try { return new URL(url).origin === "https://chatgpt.com"; } catch { return false; } };
+const signedOutName = /^(log in|sign in|sign up|sign up for free|登录|登入|注册|免費註冊)$/i;
+async function signedOut(page) {
+  return await page.getByRole("button", { name: signedOutName }).first().isVisible() ||
+    await page.getByRole("link", { name: signedOutName }).first().isVisible();
+}
+async function snapshot(page, role) {
+  const messages = page.locator('[data-message-author-role="' + role + '"]');
+  const count = await messages.count();
+  if (!count) return { count, id: null, text: "" };
+  const last = messages.last();
+  return { count, id: await last.getAttribute("data-message-id"), text: await last.innerText() };
+}
+const newer = (before, after) => after.count > before.count ||
+  Boolean(after.id && before.id && after.id !== before.id);
+const normalize = s => s.replace(/\r\n/g, "\n").trim();
+
+export async function callChatGPTLive(optimizerPrompt, browser = { listBrowserSessions, getBrowserPage }) {
+  if (busy) throw new Error("ChatGPT Live is busy; do not resend");
+  busy = true;
+  try {
+    const raw = typeof optimizerPrompt === "string" ? optimizerPrompt : JSON.stringify(optimizerPrompt, null, 2);
+    if (typeof raw !== "string" || !raw.trim()) throw new Error("Empty Prompt Master prompt");
+    const sessions = browser.listBrowserSessions().filter(s => safeHost(s.url));
+    if (sessions.length !== 1) throw new Error("Expected exactly one existing ChatGPT Live session");
+    const page = browser.getBrowserPage(sessions[0].sessionId);
+    if (!safeHost(page.url()) || await signedOut(page)) throw new Error("ChatGPT Live requires normal login");
+    const composer = page.locator(composerSelector).first();
+    const send = page.locator(sendSelector).first();
+    const stop = page.locator(stopSelector).first();
+    if (!await composer.isVisible() || await stop.isVisible()) throw new Error("ChatGPT Live composer unavailable or generating");
+    const draft = await composer.evaluate(el => "value" in el ? el.value : el.innerText);
+    if (draft.trim()) throw new Error("Existing ChatGPT draft; refusing to overwrite");
+    const beforeUser = await snapshot(page, "user");
+    const beforeAssistant = await snapshot(page, "assistant");
+    await composer.fill(raw);
+    const inserted = await composer.evaluate(el => "value" in el ? el.value : el.innerText);
+    if (normalize(inserted) !== normalize(raw)) throw new Error("Raw prompt was not preserved; not sent");
+    await send.click({ timeout: 10000 });
+    let stable = 0, previous = "", observedStop = false;
+    for (let i = 0; i < 180; i++) {
+      await page.waitForTimeout(1000);
+      if (!safeHost(page.url()) || await signedOut(page)) throw new Error("ChatGPT Live session unavailable");
+      const user = await snapshot(page, "user");
+      const reply = await snapshot(page, "assistant");
+      const generating = await stop.isVisible();
+      if (generating) observedStop = true;
+      const confirmedUser = newer(beforeUser, user) && normalize(user.text) === normalize(raw);
+      if (!confirmedUser || !newer(beforeAssistant, reply) || !reply.text.trim() || generating) {
+        stable = 0; previous = ""; continue;
+      }
+      const last = page.locator('[data-message-author-role="assistant"]').last();
+      const copy = last.locator('xpath=ancestor::article[1]').locator('[data-testid="copy-turn-action-button"]:visible,button[aria-label="Copy"]:visible,button[aria-label="复制"]:visible').first();
+      if (!observedStop && !await copy.isVisible()) continue;
+      stable = reply.text === previous ? stable + 1 : 1;
+      previous = reply.text;
+      if (stable >= 3) return { text: reply.text };
+    }
+    throw new Error("ChatGPT Live reply not verified before timeout; do not resend automatically");
+  } finally { busy = false; }
+}
+[stdout] === relevant browser session exports ===
+[stdout]     at: Date.now()
+  });
+  browserActivity.emit("dialog-result", { sessionId: key, at: Date.now() });
+  return { resolved: true, accepted: !!accept };
+}
+
+export function registerBrowserSession({ browser = null, context, page, options = {} }) {
+  if (!context || !page) throw new Error("Browser context and page are required");
+  const sessionId = String(Date.now()) + "-" + Math.random().toString(36).slice(2);
+  browserSessions.set(sessionId, { browser, context, page });
+  page.on("dialog", dialog => {
+    pendingDialogs.set(sessionId, dialog);
+    browserActivity.emit("dialog", {
+      sessionId,
+      dialogType: dialog.type(),
+      message: dialog.message(),
+      importance: 100,
+      requiresUserAction: true,
+      displayPolicy: "foreground",
+      at: Date.now()
+    });
+    browserActivity.emit("activity", {
+      sessionId,
+      action: "网页提示等待用户确认",
+      state: "waiting",
+      importance: 100,
+      requiresUserAction: true,
+      displayPolicy: "foreground",
+      detail: { dialogType: dialog.type(), message: dialog.message() },
+      at: Date.now()
+    });
+  });
+  browserActivity.emit("session-created", {
+    sessionId,
+    url: page.url(),
+    displayPolicy: options.displayPolicy || "background",
+    importance: options.importance ?? 20,
+    requiresUserAction: options.requiresUserAction === true,
+    at: Date.now()
+  });
+  return sessionId;
+}
+
+export async function createBrowserSession(options = {}) {
+  let browser = null;
+  let context;
+  let page;
+  if (options.persistent === true) {
+    const executablePath = process.env.PLAYWRIGHT_EXECUTABLE_PATH || "/repl/tools/bin/chromium";
+    const profileDir = path.resolve(process.cwd(), ".gmail-profile");
+    context = await chromium.launchPersistentContext(profileDir, {
+      headless: options.headless ?? false,
+      executablePath
+    });
+    page = context.pages()[0] || await context.newPage();
+  } else {
+    browser = await launchBrowser({ headless: options.headless ?? true });
+    context = await browser.newContext();
+    page = await context.newPage();
+  }
+  const sessionId = registerBrowserSession({ browser, context, page, options });
+  return { sessionId, persistent: options.persistent === true };
+}
+
+export function listBrowserSessions() {
+  return [...browserSessions.entries()].map(([sessionId, session]) => ({ sessionId, url: session.page.url() }));
+}
+
+export function getBrowserPage(sessionId) {
+  const session = browserSessions.get(String(sessionId));
+  if (!session) throw new Error("Browser session not found");
+  return session.page;
+}
+
+export async function closeBrowserSession(sessionId) {
+  const session = browserSessions.get(String(sessionId));
+  if (!session) throw new Error("Browser session not found");
+  browserSessions.delete(String(sessionId));
+  pendingDialogs.delete(String(sessionId));
+  browserActivity.emit("session-closed", { sessionId: String(sessionId), at: Date.now() });
+  await session.context.close();
+  if (session.browser) {
+    try { if (session.browser.isConnected()) await session.browser.close(); } catch {}
+  }
+  return { closed: true };
+}
+=== syntax checks ===
+[stdout] ADAPTER_CHECK=0
+[stdout] PROVIDER_CHECK=0
+
+[exit code] 0
+Progress: Completed
