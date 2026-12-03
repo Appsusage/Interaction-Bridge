@@ -1,0 +1,983 @@
+[command]
+set -Eeuo pipefail
+cd /home/runner/workspace/ai-agent
+
+echo "=== S1999: READ-ONLY DIAGNOSIS — CHATGPT LIVE CONNECTION FAILURE ==="
+echo "STRICT READ ONLY. Do not edit/create/delete files. Do not send any ChatGPT message. Do not click/type/navigate in Chromium. Do not restart/stop/reload Console, Server, Node, Chromium, or browser sessions. Do not print environment variables, cookies, tokens, passwords, prompt contents, or private message text."
+
+echo
+echo "=== 1. PROCESS / RUNTIME TIMING ==="
+date -Is
+ps -eo pid,ppid,lstart,etime,args --sort=start_time | grep -E '[n]ode|[c]hrom(e|ium)' | sed -E 's/(--?(token|password|secret|cookie)[= ]+)[^ ]+/\1[REDACTED]/Ig' | tail -n 100 || true
+
+echo
+echo "=== 2. PROVIDER FILE METADATA AND CURRENT SOURCE ==="
+stat -c 'path=%n size=%s mtime=%y inode=%i' backend/provider/chatgpt_prompt.js 2>&1 || true
+nl -ba backend/provider/chatgpt_prompt.js | sed -n '1,240p' 2>&1 || true
+
+echo
+echo "=== 3. ADAPTER AND AI CORE CALL CONTRACT ==="
+for f in backend/extension/AICortex/prompt_master/adaptor_chatgpt.js backend/ai_core.js backend/extension/browser/browser_service.js backend/extension/browser/chatgpt_live.js; do
+  if test -f "$f"; then
+    echo "--- $f ---"
+    grep -nE -C 4 'callChatGPTLive|optimizePrompt|system|context|message|ChatGPT Live|chatgpt_prompt|browser_service|composer|send|login|session' "$f" | head -n 260 || true
+  else
+    echo "MISSING: $f"
+  fi
+done
+
+echo
+echo "=== 4. RECENT ERROR LOG FILE INVENTORY (NAMES/SIZES/TIMES ONLY) ==="
+for d in logs backend/logs backend/feedback backend/extension/browser/feedback bridge/shell/feedback; do
+  if test -d "$d"; then
+    echo "--- $d ---"
+    find "$d" -maxdepth 2 -type f -printf '%TY-%Tm-%TdT%TH:%TM:%TS %s bytes %p\n' 2>/dev/null | sort | tail -n 80
+  fi
+done
+
+echo
+echo "=== 5. RECENT RELEVANT ERROR EXCERPTS (REDACTED, NO PROMPT BODY) ==="
+find logs backend/logs backend/feedback backend/extension/browser/feedback -maxdepth 2 -type f \( -name '*.log' -o -name '*.txt' -o -name '*.json' \) -mmin -1440 -print0 2>/dev/null |
+while IFS= read -r -d '' f; do
+  echo "--- $f ---"
+  grep -nEi -C 2 'ChatGPT Live|connection failed|composer unavailable|normal login|Invalid Prompt Master|delivery not verified|reply not verified|browser session|ECONN|timeout|Error:' "$f" 2>/dev/null |
+    sed -E 's/(cookie|token|password|authorization|secret)(["=: ]+)[^", ]+/\1\2[REDACTED]/Ig' |
+    grep -vE '(^|[[:space:]])(system|context|message)[[:space:]]*[:=]' |
+    tail -n 100 || true
+done
+
+echo
+echo "=== 6. RUNTIME LOAD STATUS LIMITATION ==="
+echo "Do not attach debugger or inject code. Report Node process start time and provider file mtime; state explicitly that without existing runtime instrumentation, actual in-memory ESM module version cannot be proven by read-only external inspection."
+echo
+echo "=== 7. DIAGNOSTIC SUMMARY ==="
+echo "Separate confirmed facts, likely causes, and unknowns. Include exact error and stack location if logs contain them. State whether Adapter actually supplies string/object/array/null for system/context/message only if source or existing logs prove it; otherwise mark unknown. No code changes or runtime actions were performed."
+
+[streams]
+[stdout] === S1999: READ-ONLY DIAGNOSIS — CHATGPT LIVE CONNECTION FAILURE ===
+[stdout] STRICT READ ONLY. Do not edit/create/delete files. Do not send any ChatGPT message. Do not click/type/navigate in Chromium. Do not restart/stop/reload Console, Server, Node, Chromium, or browser sessions. Do not print environment variables, cookies, tokens, passwords, prompt contents, or private message text.
+
+=== 1. PROCESS / RUNTIME TIMING ===
+[stdout] 2026-12-03T15:51:56+00:00
+[stdout]  215180      29 Thu Dec  3 15:49:58 2026       01:57 /nix/store/ihhzx0x87685b3y3yv8fgdcm840h3ppz-nodejs-24.22.3/bin/node backend/server.js
+ 215182      29 Thu Dec  3 15:49:58 2026       01:57 /nix/store/ihhzx0x87685b3y3yv8fgdcm840h3ppz-nodejs-24.22.3/bin/node backend/sync/tri_repo_supervisor.js run
+ 215503  215180 Thu Dec  3 15:50:09 2026       01:46 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,AvoidCorsURLLoaderRestartOnRedirect,Translate,AutoDeElevate,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --no-sandbox --no-sandbox --autoplay-policy=no-user-gesture-required --user-data-dir=/tmp/playwright_chromiumdev_profile-mGqAw7 --remote-debugging-pipe --no-startup-window
+ 215511       1 Thu Dec  3 15:50:09 2026       01:46 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chrome_crashpad_handler --monitor-self --monitor-self-annotation=ptype=crashpad-handler --database=/home/runner/workspace/.config/chromium/Crash Reports --annotation=lsb-release=Ubuntu 24.04.4 LTS --annotation=plat=Linux --annotation=prod=Chrome_Linux --annotation=ver=155.0.8059.79 --initial-client-fd=7 --shared-client-connection
+ 215513       1 Thu Dec  3 15:50:09 2026       01:46 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chrome_crashpad_handler --no-periodic-tasks --monitor-self-annotation=ptype=crashpad-handler --database=/home/runner/workspace/.config/chromium/Crash Reports --annotation=lsb-release=Ubuntu 24.04.4 LTS --annotation=plat=Linux --annotation=prod=Chrome_Linux --annotation=ver=155.0.8059.79 --initial-client-fd=4 --shared-client-connection
+ 215515  215503 Thu Dec  3 15:50:09 2026       01:46 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=zygote --no-zygote-sandbox --no-sandbox --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-mGqAw7 --change-stack-guard-on-fork=enable
+ 215516  215503 Thu Dec  3 15:50:09 2026       01:46 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=zygote --no-sandbox --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-mGqAw7 --change-stack-guard-on-fork=enable
+ 215539  215503 Thu Dec  3 15:50:09 2026       01:46 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --no-sandbox --disable-dev-shm-usage --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-mGqAw7 --change-stack-guard-on-fork=enable --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,5673115182603637322,14633197695994931841,524288 --field-trial-handle=3,i,3418509707392681889,4782718801487940302,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,17230565639538170235,5938009009195241236,4 --trace-process-track-uuid=3190708989122997041
+ 215542  215516 Thu Dec  3 15:50:09 2026       01:46 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=utility --utility-sub-type=storage.mojom.StorageService --lang=en-US --service-sandbox-type=utility --no-sandbox --disable-dev-shm-usage --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-mGqAw7 --change-stack-guard-on-fork=enable --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,3030825110710917543,16007061779650577537,524288 --field-trial-handle=3,i,3418509707392681889,4782718801487940302,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,17230565639538170235,5938009009195241236,4 --trace-process-track-uuid=3190708990060038890
+ 215582  215516 Thu Dec  3 15:50:09 2026       01:46 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=renderer --top-chrome-webui --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-mGqAw7 --change-stack-guard-on-fork=enable --no-sandbox --disable-dev-shm-usage --autoplay-policy=no-user-gesture-required --disable-back-forward-cache --disable-background-timer-throttling --disable-breakpad --force-color-profile=srgb --remote-debugging-pipe --allow-pre-commit-input --ozone-platform=x11 --lang=en-US --num-raster-threads=2 --enable-main-frame-before-activation --renderer-client-id=6 --launch-time-ticks=20512662103 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,278883836677195324,15065580027837896711,1572864 --field-trial-handle=3,i,3418509707392681889,4782718801487940302,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,17230565639538170235,5938009009195241236,4 --trace-process-track-uuid=3190708991934122588
+ 215589  215516 Thu Dec  3 15:50:09 2026       01:46 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=renderer --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-mGqAw7 --change-stack-guard-on-fork=enable --no-sandbox --disable-dev-shm-usage --autoplay-policy=no-user-gesture-required --disable-back-forward-cache --disable-background-timer-throttling --disable-breakpad --force-color-profile=srgb --remote-debugging-pipe --allow-pre-commit-input --ozone-platform=x11 --lang=en-US --num-raster-threads=2 --enable-main-frame-before-activation --renderer-client-id=8 --launch-time-ticks=20512696269 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,12659080480083201049,1692568269206180287,1572864 --field-trial-handle=3,i,3418509707392681889,4782718801487940302,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,17230565639538170235,5938009009195241236,4 --trace-process-track-uuid=3190708993808206286
+ 215593  215515 Thu Dec  3 15:50:09 2026       01:46 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=gpu-process --gpu-recent-crash-count=0 --no-sandbox --disable-dev-shm-usage --disable-breakpad --ozone-platform=x11 --enable-unsafe-swiftshader --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-mGqAw7 --change-stack-guard-on-fork=enable --gpu-preferences=YAAAAAAAAAAgAAAEAAAAAAAAAAAAAGAASAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAwAAAAAAAAAAEAAAAAAAAACAAAAAAAAAAMAAAAAQAAAAAAAAAAAAAACAAAAAAAAAAIAAAAAAAAAA== --use-gl=angle --use-angle=swiftshader-webgl --shared-files --metrics-shmem-handle=4,i,13649573700456699401,1444590195232203983,262144 --field-trial-handle=3,i,3418509707392681889,4782718801487940302,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,17230565639538170235,5938009009195241236,4 --trace-process-track-uuid=3190708994745248135
+ 215632  215516 Thu Dec  3 15:50:10 2026       01:45 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=renderer --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-mGqAw7 --change-stack-guard-on-fork=enable --no-sandbox --disable-dev-shm-usage --autoplay-policy=no-user-gesture-required --disable-back-forward-cache --disable-background-timer-throttling --disable-breakpad --force-color-profile=srgb --remote-debugging-pipe --allow-pre-commit-input --ozone-platform=x11 --disable-gpu-compositing --lang=en-US --num-raster-threads=2 --enable-main-frame-before-activation --renderer-client-id=10 --launch-time-ticks=20513164665 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,3388070386114202693,5809018484061166561,1572864 --field-trial-handle=3,i,3418509707392681889,4782718801487940302,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,17230565639538170235,5938009009195241236,4 --trace-process-track-uuid=3190708995682289984
+ 215648  215503 Thu Dec  3 15:50:10 2026       01:45 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=utility --utility-sub-type=audio.mojom.AudioService --lang=en-US --service-sandbox-type=none --no-sandbox --disable-dev-shm-usage --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-mGqAw7 --change-stack-guard-on-fork=enable --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,1274884616389934378,4762389239778922044,524288 --field-trial-handle=3,i,3418509707392681889,4782718801487940302,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,17230565639538170235,5938009009195241236,4 --trace-process-track-uuid=3190708996619331833
+ 220309  215180 Thu Dec  3 15:51:55 2026       00:00 /bin/bash -c set -Eeuo pipefail cd /home/runner/workspace/ai-agent  echo "=== S1999: READ-ONLY DIAGNOSIS — CHATGPT LIVE CONNECTION FAILURE ===" echo "STRICT READ ONLY. Do not edit/create/delete files. Do not send any ChatGPT message. Do not click/type/navigate in Chromium. Do not restart/stop/reload Console, Server, Node, Chromium, or browser sessions. Do not print environment variables, cookies, tokens, passwords, prompt contents, or private message text."  echo echo "=== 1. PROCESS / RUNTIME TIMING ===" date -Is ps -eo pid,ppid,lstart,etime,args --sort=start_time | grep -E '[n]ode|[c]hrom(e|ium)' | sed -E 's/(--?(token|password|secret|cookie)[= ]+)[^ ]+/\1[REDACTED]/Ig' | tail -n 100 || true  echo echo "=== 2. PROVIDER FILE METADATA AND CURRENT SOURCE ===" stat -c 'path=%n size=%s mtime=%y inode=%i' backend/provider/chatgpt_prompt.js 2>&1 || true nl -ba backend/provider/chatgpt_prompt.js | sed -n '1,240p' 2>&1 || true  echo echo "=== 3. ADAPTER AND AI CORE CALL CONTRACT ===" for f in backend/extension/AICortex/prompt_master/adaptor_chatgpt.js backend/ai_core.js backend/extension/browser/browser_service.js backend/extension/browser/chatgpt_live.js; do   if test -f "$f"; then     echo "--- $f ---"     grep -nE -C 4 'callChatGPTLive|optimizePrompt|system|context|message|ChatGPT Live|chatgpt_prompt|browser_service|composer|send|login|session' "$f" | head -n 260 || true   else     echo "MISSING: $f"   fi done  echo echo "=== 4. RECENT ERROR LOG FILE INVENTORY (NAMES/SIZES/TIMES ONLY) ===" for d in logs backend/logs backend/feedback backend/extension/browser/feedback bridge/shell/feedback; do   if test -d "$d"; then     echo "--- $d ---"     find "$d" -maxdepth 2 -type f -printf '%TY-%Tm-%TdT%TH:%TM:%TS %s bytes %p\n' 2>/dev/null | sort | tail -n 80   fi done  echo echo "=== 5. RECENT RELEVANT ERROR EXCERPTS (REDACTED, NO PROMPT BODY) ===" find logs backend/logs backend/feedback backend/extension/browser/feedback -maxdepth 2 -type f \( -name '*.log' -o -name '*.txt' -o -name '*.json' \) -mmin -1440 -print0 2>/dev/null | while IFS= read -r -d '' f; do   echo "--- $f ---"   grep -nEi -C 2 'ChatGPT Live|connection failed|composer unavailable|normal login|Invalid Prompt Master|delivery not verified|reply not verified|browser session|ECONN|timeout|Error:' "$f" 2>/dev/null |     sed -E 's/(cookie|token|password|authorization|secret)(["=: ]+)[^", ]+/\1\2[REDACTED]/Ig' |     grep -vE '(^|[[:space:]])(system|context|message)[[:space:]]*[:=]' |     tail -n 100 || true done  echo echo "=== 6. RUNTIME LOAD STATUS LIMITATION ===" echo "Do not attach debugger or inject code. Report Node process start time and provider file mtime; state explicitly that without existing runtime instrumentation, actual in-memory ESM module version cannot be proven by read-only external inspection." echo echo "=== 7. DIAGNOSTIC SUMMARY ===" echo "Separate confirmed facts, likely causes, and unknowns. Include exact error and stack location if logs contain them. State whether Adapter actually supplies string/object/array/null for system/context/message only if source or existing logs prove it; otherwise mark unknown. No code changes or runtime actions were performed." 
+[stdout] 
+=== 2. PROVIDER FILE METADATA AND CURRENT SOURCE ===
+[stdout] path=backend/provider/chatgpt_prompt.js size=5257 mtime=2026-12-03 14:12:35.531306967 +0000 inode=2139179
+[stdout]      1	import { listBrowserSessions, getBrowserPage } from "../extension/browser/browser_service.js";
+     2	
+     3	let busy = false;
+     4	const composerSelector = '#prompt-textarea:visible,[data-testid="composer-input"]:visible';
+     5	const sendSelector = '[data-testid="send-button"]:visible,button[aria-label="Send prompt"]:visible,button[aria-label="Send message"]:visible';
+     6	const stopSelector = '[data-testid="stop-button"]:visible,button[aria-label="Stop generating"]:visible,button[aria-label="停止生成"]:visible';
+     7	const safeHost = url => { try { return new URL(url).origin === "https://chatgpt.com"; } catch { return false; } };
+     8	const signedOutName = /^(log in|sign in|sign up|sign up for free|登录|登入|注册|免費註冊)$/i;
+     9	async function signedOut(page) {
+    10	  return await page.getByRole("button", { name: signedOutName }).first().isVisible() ||
+    11	    await page.getByRole("link", { name: signedOutName }).first().isVisible();
+    12	}
+    13	async function snapshot(page, role) {
+    14	  const messages = page.locator('[data-message-author-role="' + role + '"]');
+    15	  const count = await messages.count();
+    16	  if (!count) return { count, id: null, text: "" };
+    17	  const last = messages.last();
+    18	  return { count, id: await last.getAttribute("data-message-id"), text: await last.innerText() };
+    19	}
+    20	const newer = (before, after) => after.count > before.count ||
+    21	  Boolean(after.id && before.id && after.id !== before.id);
+    22	const normalize = s => s.replace(/\r\n/g, "\n").trim();
+    23	
+    24	function buildPromptText(optimizerPrompt) {
+    25	  if (typeof optimizerPrompt === "string") return optimizerPrompt;
+    26	  if (!optimizerPrompt || typeof optimizerPrompt !== "object" || Array.isArray(optimizerPrompt)) {
+    27	    throw new Error("Invalid Prompt Master payload: expected string or prompt object");
+    28	  }
+    29	  for (const key of ["system", "context", "message"]) {
+    30	    if (typeof optimizerPrompt[key] !== "string") {
+    31	      throw new Error(`Invalid Prompt Master payload: ${key} must be a string`);
+    32	    }
+    33	  }
+    34	  return [
+    35	    `System:\n${optimizerPrompt.system}`,
+    36	    `Context:\n${optimizerPrompt.context}`,
+    37	    `Message:\n${optimizerPrompt.message}`
+    38	  ].join("\n\n");
+    39	}
+    40	
+    41	export async function callChatGPTLive(optimizerPrompt, browser = { listBrowserSessions, getBrowserPage }) {
+    42	  if (busy) throw new Error("ChatGPT Live is busy; do not resend");
+    43	  busy = true;
+    44	  try {
+    45	    const raw = buildPromptText(optimizerPrompt);
+    46	    if (typeof raw !== "string" || !raw.trim()) throw new Error("Empty Prompt Master prompt");
+    47	    const sessions = browser.listBrowserSessions().filter(s => safeHost(s.url));
+    48	    if (sessions.length !== 1) throw new Error("Expected exactly one existing ChatGPT Live session");
+    49	    const page = browser.getBrowserPage(sessions[0].sessionId);
+    50	    if (!safeHost(page.url()) || await signedOut(page)) throw new Error("ChatGPT Live requires normal login");
+    51	    const composer = page.locator(composerSelector).first();
+    52	    const send = page.locator(sendSelector).first();
+    53	    const stop = page.locator(stopSelector).first();
+    54	    if (!await composer.isVisible() || await stop.isVisible()) throw new Error("ChatGPT Live composer unavailable or generating");
+    55	    const draft = await composer.evaluate(el => "value" in el ? el.value : el.innerText);
+    56	    if (draft.trim()) throw new Error("Existing ChatGPT draft; refusing to overwrite");
+    57	    const beforeUser = await snapshot(page, "user");
+    58	    const beforeAssistant = await snapshot(page, "assistant");
+    59	    await composer.fill(raw);
+    60	    const inserted = await composer.evaluate(el => "value" in el ? el.value : el.innerText);
+    61	    if (normalize(inserted) !== normalize(raw)) throw new Error("Raw prompt was not preserved; not sent");
+    62	    await send.click({ timeout: 10000 });
+    63	    let deliveryVerified = false;
+    64	    let stable = 0, previous = "", observedStop = false;
+    65	    for (let i = 0; i < 180; i++) {
+    66	      await page.waitForTimeout(1000);
+    67	      if (!safeHost(page.url()) || await signedOut(page)) throw new Error("ChatGPT Live session unavailable");
+    68	      const user = await snapshot(page, "user");
+    69	      const reply = await snapshot(page, "assistant");
+    70	      const generating = await stop.isVisible();
+    71	      if (generating) observedStop = true;
+    72	      const confirmedUser = newer(beforeUser, user) && normalize(user.text) === normalize(raw);
+    73	      if (confirmedUser) deliveryVerified = true;
+    74	      if (!confirmedUser || !newer(beforeAssistant, reply) || !reply.text.trim() || generating) {
+    75	        stable = 0; previous = ""; continue;
+    76	      }
+    77	      const last = page.locator('[data-message-author-role="assistant"]').last();
+    78	      const copy = last.locator('xpath=ancestor::article[1]').locator('[data-testid="copy-turn-action-button"]:visible,button[aria-label="Copy"]:visible,button[aria-label="复制"]:visible').first();
+    79	      if (!observedStop && !await copy.isVisible()) continue;
+    80	      stable = reply.text === previous ? stable + 1 : 1;
+    81	      previous = reply.text;
+    82	      if (stable >= 3) return { text: reply.text };
+    83	    }
+    84	    if (deliveryVerified) {
+    85	      throw new Error("ChatGPT Live user message delivery verified, but assistant reply was not verified before timeout; do not resend automatically");
+    86	    }
+    87	    throw new Error("ChatGPT Live user message delivery not verified before timeout; do not resend automatically");
+    88	  } finally { busy = false; }
+    89	}
+[stdout] 
+=== 3. ADAPTER AND AI CORE CALL CONTRACT ===
+--- backend/extension/AICortex/prompt_master/adaptor_chatgpt.js ---
+[stdout] 1:import { callChatGPTLive } from "../../../provider/chatgpt_prompt.js";
+2-import fs from "fs";
+3-import path from "path";
+4-
+5-
+--
+30-}catch(error){
+31-
+32-console.error(
+33-"读取 prompt-master SKILL失败:",
+34:error.message
+35-);
+36-
+37-
+38-return "";
+--
+42-}
+43-
+44-
+45-
+46:export async function optimizePrompt(input){
+47-
+48-
+49-const mode =
+50-input.mode || "chat";
+--
+57-
+58-const optimizerPrompt = {
+59-
+60-
+61:system:`
+62-
+63-你是 Prompt Master。
+64-你是属于 LLM 的理解层，所以你不能让 LLM 误解你是用户来回答你。
+65-
+--
+111-
+112-`,
+113-
+114-
+115:context:`
+116-
+117-系统信息：
+118-
+119:${input.system}
+120-
+121-
+122-已有上下文：
+123-
+124:${input.context}
+125-
+126-
+127-
+128-${input.autonomyContext
+--
+160-
+161-`,
+162-
+163-
+164:message:`
+165-
+166-当前输入：
+167-
+168:${input.message || ""}
+169-
+170-
+171-你的任务：
+172-
+--
+501-user_interest
+502-
+503-technical
+504-
+505:system_state
+506-
+507-conversation
+508-
+509-general
+--
+544-代码、bug、架构。
+545-
+546-
+547-
+548:system_state:
+549-
+550-AI内部系统。
+551-
+552-例如：
+--
+571-"task":"",
+572-"id":"",
+573-"content":"",
+574-"topic_content":"",
+575:"cleaned_context":"",
+576-"type":""
+577-}
+578-
+579-
+--
+586-
+587-
+588-
+589-const result =
+590:await callChatGPTLive(
+591-optimizerPrompt
+592-);
+593-
+594-
+595-const rawText =
+596-result.text ||
+597-result.content ||
+598-result.output ||
+599:result.choices?.[0]?.message?.content ||
+600-"";
+601-
+602-
+603-console.log(
+--
+651-        }catch(error){
+652-
+653-        console.log(
+654-        "Prompt Master JSON解析失败:",
+655:        error.message
+656-        );
+657-
+658-
+659-        masterResult={
+660-
+661-        intent_for_learning:"general",
+662-
+663:        task:input.message,
+664-
+665:        cleaned_context:rawText
+666-
+667-        };
+668-
+669-        }
+--
+672-
+673-  return {
+674-
+675-
+676:  system:
+677:  input.system,
+678-
+679-
+680:  context:
+681:  masterResult.cleaned_context ||
+682-  masterResult.task ||
+683-  rawText,
+684-
+685-
+686:  message:
+687:  input.message,
+688-
+689-
+690-  intent_for_learning:
+691-  masterResult.intent_for_learning || null,
+[stdout] --- backend/ai_core.js ---
+[stdout] 1-import {
+2:    optimizePrompt
+3-}
+4-from "./extension/AICortex/prompt_master/adaptor_chatgpt.js";
+5-
+6-
+--
+65-
+66-const baseSystem = [
+67-
+68-loadPrompt(
+69:"./system_prompts/Static_Prompt/profile.md"
+70-),
+71-
+72-loadPrompt(
+73:"./system_prompts/Static_Prompt/core_behavior.md"
+74-),
+75-
+76-loadPrompt(
+77:"./system_prompts/Static_Prompt/plans/info.md"
+78-),
+79-
+80-loadPrompt(
+81:"./system_prompts/Static_Prompt/conscious_being/consciousness.md"
+82-),
+83-
+84-loadPrompt(
+85:"./system_prompts/Static_Prompt/story_line.md"
+86-),
+87-
+88-loadPrompt(
+89:"./system_prompts/Static_Prompt/autonomy.md"
+90-),
+91-
+92-loadPrompt(
+93:"./system_prompts/Dynamic_Prompt/devices/ebo.md"
+94-)
+95-
+96-].join("\n\n");
+97-
+98-
+99-export async function askAI(
+100:    message, 
+101-    options={},
+102-    memory
+103-) {
+104-
+--
+114-
+115-
+116-
+117-
+118:let system = baseSystem;
+119-
+120-
+121-let obsidianContext = {};
+122-
+--
+135-catch(error){
+136-
+137-    console.error(
+138-        "Obsidian Error:",
+139:        error.message
+140-    );
+141-
+142-}
+143-
+--
+145-const toolContext =
+146-loadToolPrompts();
+147-
+148-
+149:const context = `
+150-
+151-Obsidian 知识库：
+152-${JSON.stringify(
+153-    obsidianContext,
+--
+169-
+170-
+171-最近系统状态：
+172-${JSON.stringify(
+173:memory.system_state || {}
+174-)}
+175-
+176-
+177-可用工具能力：
+--
+188-
+189-
+190-最近对话：
+191-${JSON.stringify(
+192:memory.messages?.slice(-50) || []
+193-)}
+194-
+195-
+196-升级经验：
+197-${JSON.stringify(
+198-searchUpgradeExperience(
+199:message
+200-)
+201-
+202-)}
+203-
+--
+300-
+301-
+302-const prompt = {
+303-
+304:system,
+305-
+306:context,
+307-
+308:message,
+309-
+310-mode,
+311-
+312-autonomyContext,
+313-
+314-predictionContext,
+315:conversationHistory: memory.messages?.slice(-20) || [],
+316-shellCommand: options.shellCommand
+317-
+318-};
+319-
+320-
+321-    const masterResult =
+322:await optimizePrompt(
+323-prompt
+324-);
+325-
+326-if (typeof options.shellCommand === "string" && options.shellCommand.trim()) {
+--
+360-    };
+361-
+362-    saveConversation({
+363-        memory,
+364:        message,
+365-        reply: shellReply,
+366-        masterResult: shellMasterResult
+367-    });
+368-
+369-    if (mode === "chat") {
+370:        autoLearn(memory, message, shellMasterResult);
+371-    }
+372-
+373-    saveMemory(memory);
+374-
+--
+390-    const localReply = masterResult.masterResult.localResponse;
+391-
+392-    saveConversation({
+393-        memory,
+394:        message,
+395-        reply: localReply,
+396-        masterResult
+397-    });
+398-
+399-    if (mode === "chat") {
+400:        autoLearn(memory, message, masterResult);
+401-    }
+402-
+403-    saveMemory(memory);
+404-
+--
+410-
+411-
+412-const optimizedPrompt = {
+413-
+414:system:
+415:masterResult.system,
+416-
+417:context:
+418:masterResult.context,
+419-
+420:message:
+421:masterResult.message
+422-
+423-};
+424-
+425-
+--
+441-// 保存聊天结构
+442-saveConversation({
+443-
+444-memory,
+445:message,
+446-reply:parsed.text,
+447-masterResult
+448-
+449-});
+--
+454-if(mode==="chat"){
+455-
+456-autoLearn(
+457-memory,
+458:message,
+459-masterResult
+460-);
+461-
+462-}
+[stdout] --- backend/extension/browser/browser_service.js ---
+[stdout] 3-import path from "node:path";
+4-import { recordOperation } from "./experience/recorder.js";
+5-
+6-export const browserActivity = new EventEmitter();
+7:function sessionIdForPage(page) {
+8:  for (const [id, session] of browserSessions) if (session.page === page) return id;
+9-  return null;
+10-}
+11-function activity(page, action, state, detail = {}) {
+12:  const sessionId = sessionIdForPage(page);
+13:  // Record even when a page is not registered for a live-display session.
+14-  // Keep UI activity behavior unchanged for unregistered pages.
+15-  try {
+16-    const site = new URL(page.url()).hostname || "unknown";
+17-    recordOperation({ site, goal: "browser-interaction", action, state, source: "ai" });
+18-  } catch {}
+19:  if (!sessionId) return;
+20-  const {
+21-    displayPolicy,
+22-    importance,
+23-    requiresUserAction,
+24-    ...visibleDetail
+25-  } = detail || {};
+26-  browserActivity.emit("activity", {
+27:    sessionId, action, state, detail: visibleDetail,
+28-    ...(displayPolicy ? { displayPolicy } : {}),
+29-    ...(importance !== undefined ? { importance } : {}),
+30-    ...(requiresUserAction !== undefined ? { requiresUserAction: !!requiresUserAction } : {}),
+31-    at: Date.now()
+--
+50-    await page.goto(target.href, { waitUntil: "domcontentloaded", timeout: 30000 });
+51-    const result = { url: page.url(), title: await page.title() };
+52-    activity(page, "浏览网页", "完成", { ...result, ...priority });
+53-    return result;
+54:  } catch (error) { activity(page, "浏览网页", "失败", { error: error.message, ...priority }); throw error; }
+55-}
+56-
+57-export async function readPage(page, options = {}) {
+58-  const priority = {
+--
+69-    };
+70-    activity(page, "读取网页", "完成", { url: result.url, title: result.title, ...priority });
+71-    return result;
+72-  } catch (error) {
+73:    activity(page, "读取网页", "失败", { error: error.message, ...priority });
+74-    throw error;
+75-  }
+76-}
+77-
+78-export async function clickElement(page, selector, options = {}) {
+79-  const priority = { displayPolicy: options.displayPolicy, importance: options.importance, requiresUserAction: options.requiresUserAction };
+80-  activity(page, "点击元素", "进行中", { selector, ...priority });
+81-  try { await page.locator(selector).click({ timeout: 10000 }); activity(page, "点击元素", "完成", { selector, ...priority }); return { clicked: true }; }
+82:  catch (error) { activity(page, "点击元素", "失败", { selector, error: error.message, ...priority }); throw error; }
+83-}
+84-
+85-export async function typeText(page, selector, text, options = {}) {
+86-  const priority = { displayPolicy: options.displayPolicy, importance: options.importance, requiresUserAction: options.requiresUserAction };
+87-  activity(page, "输入文字", "进行中", { selector, ...priority });
+88-  try { await page.locator(selector).fill(String(text), { timeout: 10000 }); activity(page, "输入文字", "完成", { selector, ...priority }); return { typed: true }; }
+89:  catch (error) { activity(page, "输入文字", "失败", { selector, error: error.message, ...priority }); throw error; }
+90-}
+91-
+92-export async function scrollPage(page, pixels = 600, options = {}) {
+93-  const priority = { displayPolicy: options.displayPolicy, importance: options.importance, requiresUserAction: options.requiresUserAction };
+94-  activity(page, "滑动页面", "进行中", { pixels: Number(pixels), ...priority });
+95-  try { await page.evaluate(amount => window.scrollBy(0, amount), Number(pixels)); activity(page, "滑动页面", "完成", { pixels: Number(pixels), ...priority }); return { scrolled: true }; }
+96:  catch (error) { activity(page, "滑动页面", "失败", { error: error.message, ...priority }); throw error; }
+97-}
+98-
+99-export async function captureScreenshot(page, filePath) {
+100-  await page.screenshot({ path: filePath, fullPage: true });
+--
+103-
+104-const browserSessions = new Map();
+105-const pendingDialogs = new Map();
+106-
+107:export async function resolveBrowserDialog(sessionId, accept) {
+108:  const key = String(sessionId);
+109-  const dialog = pendingDialogs.get(key);
+110:  if (!dialog) throw new Error("No pending browser dialog for this session");
+111-  pendingDialogs.delete(key);
+112-  if (accept) await dialog.accept();
+113-  else await dialog.dismiss();
+114-  browserActivity.emit("activity", {
+115:    sessionId: key,
+116-    action: accept ? "用户确认网页提示" : "用户取消网页提示",
+117-    state: "完成",
+118-    importance: 100,
+119-    requiresUserAction: false,
+120-    at: Date.now()
+121-  });
+122:  browserActivity.emit("dialog-result", { sessionId: key, at: Date.now() });
+123-  return { resolved: true, accepted: !!accept };
+124-}
+125-
+126:export function registerBrowserSession({ browser = null, context, page, options = {} }) {
+127:  if (!context || !page) throw new Error("Browser context and page are required");
+128:  const sessionId = String(Date.now()) + "-" + Math.random().toString(36).slice(2);
+129:  browserSessions.set(sessionId, { browser, context, page });
+130-  page.on("dialog", dialog => {
+131:    pendingDialogs.set(sessionId, dialog);
+132-    browserActivity.emit("dialog", {
+133:      sessionId,
+134-      dialogType: dialog.type(),
+135:      message: dialog.message(),
+136-      importance: 100,
+137-      requiresUserAction: true,
+138-      displayPolicy: "foreground",
+139-      at: Date.now()
+140-    });
+141-    browserActivity.emit("activity", {
+142:      sessionId,
+143-      action: "网页提示等待用户确认",
+144-      state: "waiting",
+145-      importance: 100,
+146-      requiresUserAction: true,
+147-      displayPolicy: "foreground",
+148:      detail: { dialogType: dialog.type(), message: dialog.message() },
+149-      at: Date.now()
+150-    });
+151-  });
+152:  browserActivity.emit("session-created", {
+153:    sessionId,
+154-    url: page.url(),
+155-    displayPolicy: options.displayPolicy || "background",
+156-    importance: options.importance ?? 20,
+157-    requiresUserAction: options.requiresUserAction === true,
+158-    at: Date.now()
+159-  });
+160:  return sessionId;
+161-}
+162-
+163-export async function createBrowserSession(options = {}) {
+164-  let browser = null;
+165:  let context;
+166-  let page;
+167-  if (options.persistent === true) {
+168-    const executablePath = process.env.PLAYWRIGHT_EXECUTABLE_PATH || "/repl/tools/bin/chromium";
+169-    const profileDir = path.resolve(process.cwd(), ".gmail-profile");
+170:    context = await chromium.launchPersistentContext(profileDir, {
+171-      headless: options.headless ?? false,
+172-      executablePath
+173-    });
+174:    page = context.pages()[0] || await context.newPage();
+175-  } else {
+176-    browser = await launchBrowser({ headless: options.headless ?? true });
+177:    context = await browser.newContext();
+178:    page = await context.newPage();
+179-  }
+180:  const sessionId = registerBrowserSession({ browser, context, page, options });
+181:  return { sessionId, persistent: options.persistent === true };
+182-}
+183-
+184-export function listBrowserSessions() {
+185:  return [...browserSessions.entries()].map(([sessionId, session]) => ({ sessionId, url: session.page.url() }));
+186-}
+187-
+188:export function getBrowserPage(sessionId) {
+189:  const session = browserSessions.get(String(sessionId));
+190:  if (!session) throw new Error("Browser session not found");
+191:  return session.page;
+192-}
+193-
+194:export async function closeBrowserSession(sessionId) {
+195:  const session = browserSessions.get(String(sessionId));
+196:  if (!session) throw new Error("Browser session not found");
+197:  browserSessions.delete(String(sessionId));
+198:  pendingDialogs.delete(String(sessionId));
+199:  browserActivity.emit("session-closed", { sessionId: String(sessionId), at: Date.now() });
+200:  await session.context.close();
+201:  if (session.browser) {
+202:    try { if (session.browser.isConnected()) await session.browser.close(); } catch {}
+203-  }
+204-  return { closed: true };
+205-}
+--- backend/extension/browser/chatgpt_live.js ---
+[stdout] 2-import fs from "node:fs/promises";
+3-import os from "node:os";
+4-import { randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
+5-import path from "node:path";
+6:import { registerBrowserSession, closeBrowserSession, browserActivity } from "./browser_service.js";
+7-import { createExperienceTracker } from "./experience/index.js";
+8-
+9-const CHATGPT_HOME = "https://chatgpt.com/";
+10-const getLoginEmail = () => String(process.env.CHATGPT_LOGIN_EMAIL || "frankii.social911@gmail.com").trim();
+--
+104-        window.__aiAudioBridgeMicStream = event.streams[0] || new MediaStream([event.track]);
+105-      };
+106-      await peer.setRemoteDescription(offer);
+107-      let transceiver = peer.getTransceivers().find(item => item.receiver && item.receiver.track && item.receiver.track.kind === "audio");
+108:      if (!transceiver) transceiver = peer.addTransceiver("audio", { direction: "sendrecv" });
+109:      transceiver.direction = "sendrecv";
+110-      const outputTrack = graph.stream.getAudioTracks()[0];
+111:      if (outputTrack) await transceiver.sender.replaceTrack(outputTrack);
+112-      await peer.setLocalDescription(await peer.createAnswer());
+113-      await waitForIce(peer);
+114-      return { type: peer.localDescription.type, sdp: peer.localDescription.sdp };
+115-    },
+--
+121-  window.__aiAudioBridgeInstalled = true;
+122-}
+123-
+124-let started = false;
+125:let loginFlowActive = false;
+126:let loginMonitorBusy = false;
+127-let lastLoginAttemptSignature = "";
+128-let lastLoginAttemptAt = 0;
+129-let monitor = null;
+130-let startupPromise = null;
+131-let pageRef = null;
+132:let sessionRef = null;
+133-
+134-const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+135-// CHATGPT_SESSION_VAULT_V1: encrypted Playwright storageState, local-only.
+136-// Kept outside the synced project and never written to logs or git.
+137:// CHATGPT_VAULT_PATH_V2: use the same persistent filesystem as the Chromium profile.
+138:const sessionVaultDir = path.join(getProfileDir(), ".chatgpt-live-private");
+139:const sessionVaultKey = path.join(sessionVaultDir, "key.bin");
+140:const sessionVaultData = path.join(sessionVaultDir, "session.enc");
+141-let lastSessionSaveAt = 0;
+142:let sessionSaveBusy = false;
+143:async function sessionKey(create = false) {
+144:  await fs.mkdir(sessionVaultDir, { recursive: true, mode: 0o700 });
+145-  try {
+146:    const key = await fs.readFile(sessionVaultKey);
+147:    if (key.length !== 32) throw new Error("Invalid local session encryption key");
+148-    return key;
+149-  } catch (error) {
+150-    if (!create || error.code !== "ENOENT") throw error;
+151-    const key = randomBytes(32);
+152:    try { await fs.writeFile(sessionVaultKey, key, { flag: "wx", mode: 0o600 }); }
+153:    catch (e) { if (e.code !== "EEXIST") throw e; return fs.readFile(sessionVaultKey); }
+154-    return key;
+155-  }
+156-}
+157-async function saveAuthenticatedSession(page) {
+158:  if (sessionSaveBusy || Date.now() - lastSessionSaveAt < 60000) return;
+159-  if (!(await verifyAuthenticatedChatUI(page))) return;
+160:  sessionSaveBusy = true;
+161-  try {
+162:    const state = await page.context().storageState({ indexedDB: true });
+163-    const iv = randomBytes(12);
+164:    const cipher = createCipheriv("aes-256-gcm", await sessionKey(true), iv);
+165-    const encrypted = Buffer.concat([cipher.update(JSON.stringify(state), "utf8"), cipher.final()]);
+166:    const tmp = sessionVaultData + ".tmp";
+167-    await fs.writeFile(tmp, Buffer.concat([iv, cipher.getAuthTag(), encrypted]), { mode: 0o600 });
+168:    await fs.rename(tmp, sessionVaultData);
+169-    lastSessionSaveAt = Date.now();
+170:    emitStatus("完成", { step: "encrypted-session-saved", note: "已加密保存当前已验证的登录状态；不会记录认证内容。" });
+171-  } catch (error) {
+172-    // Avoid logging tokens or browser state.
+173:    emitStatus("waiting", { step: "session-save-failed", reason: error.code || "storage-error" });
+174:  } finally { sessionSaveBusy = false; }
+175-}
+176-async function loadSavedSession() {
+177-  try {
+178-    // Prefer persistent profile storage; migrate an older home-based vault only
+179-    // if the persistent vault has not yet been created.
+180-    const oldVaultDir = path.join(os.homedir(), ".chatgpt-live-private");
+181-    try {
+182:      await fs.access(sessionVaultData);
+183-    } catch {
+184-      try {
+185-        const oldKey = await fs.readFile(path.join(oldVaultDir, "key.bin"));
+186:        const oldData = await fs.readFile(path.join(oldVaultDir, "session.enc"));
+187-        if (oldKey.length === 32 && oldData.length >= 29) {
+188:          await fs.mkdir(sessionVaultDir, { recursive: true, mode: 0o700 });
+189:          await fs.writeFile(sessionVaultKey, oldKey, { flag: "wx", mode: 0o600 });
+190:          await fs.writeFile(sessionVaultData, oldData, { flag: "wx", mode: 0o600 });
+191-        }
+192-      } catch {}
+193-    }
+194:    const payload = await fs.readFile(sessionVaultData);
+195-    if (payload.length < 29) return null;
+196:    const decipher = createDecipheriv("aes-256-gcm", await sessionKey(false), payload.subarray(0,12));
+197-    decipher.setAuthTag(payload.subarray(12,28));
+198-    return JSON.parse(Buffer.concat([decipher.update(payload.subarray(28)),decipher.final()]).toString("utf8"));
+199-  } catch { return null; }
+200-}
+201-async function restoreChatGPTSession() {
+202-  // CHATGPT_RESTORE_DIAGNOSTICS_V1
+203-  const state = await loadSavedSession();
+204:  if (!state) { console.warn("[ChatGPTLive] restore: local session unavailable"); return null; }
+205-  let browser;
+206-  try {
+207-    browser = await chromium.launch({
+208-      headless: false, executablePath: getExecutablePath(),
+209-      args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"]
+210-    });
+211:    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, storageState: state });
+212:    try { await context.grantPermissions(["microphone"], { origin: CHATGPT_HOME }); } catch {}
+213:    await context.addInitScript(installRemoteAudioBridge);
+214:    const page = await context.newPage();
+215-    await page.goto(CHATGPT_HOME, { waitUntil: "domcontentloaded", timeout: 30000 });
+216:    // CHATGPT_RESTORE_WAIT_FOR_AUTH_V2: the SPA/auth session may load after DOMContentLoaded.
+217-    // Do not abandon valid saved credentials on the very first UI paint.
+218:    // Never navigate again, click login, or attempt to bypass security challenges.
+219-    let restoredAuthenticated = false;
+220-    for (let attempt = 0; attempt < 20; attempt++) {
+221-      if (await verifyAuthenticatedChatUI(page).catch(() => false)) {
+222-        restoredAuthenticated = true;
+--
+228-      console.warn("[ChatGPTLive] restore: authenticated UI not confirmed");
+229-      await browser.close().catch(() => {});
+230-      return null;
+231-    }
+232:    return { browser, context, page };
+233-  } catch {
+234-    console.warn("[ChatGPTLive] restore: browser or navigation error");
+235-    if (browser) await browser.close().catch(() => {});
+236-    return null;
+--
+238-}
+239-
+240-const chatgptExperience = createExperienceTracker({
+241-  site: "chatgpt.com",
+242:  goal: "login",
+243-  directory: path.resolve(path.dirname(new URL(import.meta.url).pathname), "chatgpt/experience")
+244-});
+245-let previousRecordedStep = "";
+246-let verifiedSessionLearned = false;
+247:let attemptedStrategyId = "homepage-visible-login";
+248-
+249-// CHATGPT_AUTH_UI_DETECTION_V2
+250-// Accept multiple actual ChatGPT account-menu variants, but never mistake
+251:// the public anonymous composer for an authenticated chat.
+252-async function verifyAuthenticatedChatUI(page) {
+253-  const url = page.url();
+254-  if (!/^https:\/\/chatgpt\.com(?:\/|$)/i.test(url) ||
+255:      /\/api\/auth\/callback|\/auth\/login|__cf_chl/i.test(url)) return false;
+256-  const title = await page.title().catch(() => "");
+257-  if (/just a moment|verify you are human|security check|captcha/i.test(title)) return false;
+258-  // CHATGPT_AUTH_PROBE_BEFORE_SIGNEDOUT_V5:
+259:  // A transient signed-out splash may render before the account session finishes.
+260:  // Only a positive official session API response can override that splash.
+261:  // Never log or export the session response, tokens, or user information.
+262-  try {
+263-    const apiVerified = await page.evaluate(async () => {
+264:      const response = await fetch('/api/auth/session', {
+265-        credentials: 'same-origin',
+266-        cache: 'no-store',
+267-        headers: { Accept: 'application/json' }
+268-      });
+--
+275-  const body = await pageText(page);
+276-  if (/Log in to get answers|Sign up for free|Log in or sign up|Check your inbox|verification code/i.test(body)) return false;
+277-  const signedOut = page.getByRole("button", {name:/^(log in|sign in|sign up)$/i});
+278-  if (await signedOut.count().catch(() => 0) && await signedOut.first().isVisible().catch(() => false)) return false;
+279:  const composer = page.locator('#prompt-textarea,[data-testid="composer-input"],[aria-label="Ask ChatGPT"],[contenteditable="true"][data-placeholder]');
+280-  const account = page.locator(
+281-    '[data-testid="profile-button"],[data-testid="user-button"],[data-testid="account-menu-button"],' +
+282-    '[data-testid="profile-menu-button"],[data-testid="user-menu-button"],' +
+283-    'button[aria-label*="Account" i],button[aria-label*="Profile" i],' +
+284-    'button[aria-label*="Open profile" i],button[aria-label*="User menu" i],' +
+285-    'button[data-state][aria-haspopup="menu"][data-testid*="user" i]'
+286-  );
+287-  let hasComposer = false, hasAccount = false;
+288:  for(let i=0;i<Math.min(await composer.count().catch(()=>0),8);i++){
+289:    if(await composer.nth(i).isVisible().catch(()=>false)){hasComposer=true;break}
+290-  }
+291-  for(let i=0;i<Math.min(await account.count().catch(()=>0),8);i++){
+292-    if(await account.nth(i).isVisible().catch(()=>false)){hasAccount=true;break}
+293-  }
+294-  if (hasComposer && hasAccount) return true;
+295-  // CHATGPT_AUTH_SESSION_PROBE_V3
+296:  // Detect official authenticated session in the page's own origin; return a boolean only.
+297-  // No user profile, cookie, token, response text, or credentials are logged.
+298:  // CHATGPT_AUTH_SESSION_PROBE_V4: authenticated API response can prove login
+299:  // even when ChatGPT changes the composer DOM. A visible composer is not
+300:  // required for API proof. Anonymous session responses still fail closed.
+301-  try {
+302-    return await page.evaluate(async () => {
+303:      const response = await fetch("/api/auth/session", {
+304-        credentials: "same-origin", cache: "no-store",
+305-        headers: { Accept: "application/json" }
+306-      });
+307-      if (!response.ok || !(response.headers.get("content-type") || "").includes("application/json")) return false;
+--
+321-  try {
+322-    chatgptExperience.finish({
+323-      strategyId,
+324-      verified: true,
+325:      pageSignature: "homepage-login",
+326-      evidenceType: "authenticated-ui"
+327-    });
+328-    verifiedSessionLearned = true;
+329-  } catch {}
+--
+331-}
+332-
+333-
+334-function emitStatus(state, detail = {}) {
+335:  if (!sessionRef) return;
+336-  const fingerprint = String(state) + "|" + String(detail.step || "") + "|" + String(detail.strategyId || "");
+337-  if (fingerprint !== previousRecordedStep) {
+338-    previousRecordedStep = fingerprint;
+339-    try {
+340-      chatgptExperience.observe({
+341:        action: detail.step || "login-state",
+342-        state,
+343-        pageSignature: detail.step || "unknown",
+344-        strategyId: detail.strategyId || attemptedStrategyId
+345-      });
+346-    } catch {}
+347-  }
+348-  browserActivity.emit("activity", {
+349:    sessionId: sessionRef,
+350-    action: "ChatGPT 自动登录",
+351-    state,
+352-    detail,
+353-    importance: state === "waiting" || state === "失败" ? 100 : 30,
+--
+364-
+365-async function isLoggedIn(page) {
+366-  const url = page.url();
+367-  const text = await pageText(page);
+368:  if (/auth\.openai\.com|\/auth\/login|\/email-verification/i.test(url)) return false;
+369-
+370-  // The signed-out ChatGPT homepage also contains "New chat" and other
+371-  // navigation labels. Check explicit signed-out UI first to avoid treating
+372:  // the public landing page as an authenticated session.
+373-  if (/Log in to get answers|Log in or sign up|Sign up for free|Continue with Google|Continue with Microsoft|Enter your email|Check your inbox|verification code/i.test(text)) return false;
+374-
+375-  return /What’s on the agenda|What can I help with|Upgrade|Free/i.test(text);
+376-}
+377-
+378-async function beginEmailLogin(page) {
+379:  if (loginFlowActive) return;
+380:  loginFlowActive = true;
+381:  // Reuse a previously verified applicable strategy, otherwise keep the official visible login flow.
+382-  try {
+383:    const candidate = chatgptExperience.choose({ pageSignature: "homepage-login" });
+384:    if (candidate?.strategyId === "homepage-visible-login") attemptedStrategyId = candidate.strategyId;
+385-  } catch {}
+386:  emitStatus("进行中", { step: "open-login", strategyId: attemptedStrategyId });
+387-  try {
+[stdout] 
+[stdout] === 4. RECENT ERROR LOG FILE INVENTORY (NAMES/SIZES/TIMES ONLY) ===
+[stdout] --- logs ---
+[stdout] 2026-07-28T05:36:48.7930038440 35 bytes logs/video_playback_analysis.log
+2026-08-01T14:52:56.6097341980 24 bytes logs/chat.log
+2026-09-03T18:53:49.9656566510 8661 bytes logs/log.md
+[stdout] --- backend/logs ---
+[stdout] 2026-09-03T17:56:03.2280168420 0 bytes backend/logs/log.md
+2026-09-03T17:56:31.2718498110 694 bytes backend/logs/log.js
+[stdout] 
+=== 5. RECENT RELEVANT ERROR EXCERPTS (REDACTED, NO PROMPT BODY) ===
+
+[exit code] 1
+Progress: Completed
