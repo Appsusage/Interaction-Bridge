@@ -1,0 +1,54 @@
+set -Eeuo pipefail
+cd /home/runner/workspace/ai-agent
+TASK_DIR="bridge/shell/multi-task/ChatGPTLive_三问真实互动测试"
+mkdir -p "$TASK_DIR"
+LOG="$TASK_DIR/S2001_runtime_test.log"
+exec > >(tee -a "$LOG") 2>&1
+
+echo "=== S2001 REAL CHATGPT LIVE INTERACTION TEST ==="
+date -Is
+echo "User has just manually logged into ChatGPT after the server restart and explicitly authorized another test."
+echo "Use the already-running current Server and its already-registered browser session. Do not restart/stop/reload anything. Do not create a new browser or context. Do not modify source files."
+
+echo
+echo "=== A. CONFIRM CURRENT SERVER ==="
+ps -eo pid,lstart,etime,args | grep -E '[n]ode|[c]hrom(e|ium)' | tail -n 100 || true
+curl -sS -D "$TASK_DIR/http_headers.tmp" -o "$TASK_DIR/http_body.tmp" --max-time 8 http://127.0.0.1:3000/ || {
+  echo "BLOCKED: Server HTTP check failed; no messages sent."
+  exit 21
+}
+head -n 1 "$TASK_DIR/http_headers.tmp" || true
+rm -f "$TASK_DIR/http_headers.tmp" "$TASK_DIR/http_body.tmp"
+
+echo
+echo "=== B. IDENTIFY NORMAL CHAT ROUTE ==="
+grep -nE -C 6 'app\.(post|get)|router\.(post|get)|/chat|askAI\(' backend/server.js backend/ai_core.js | head -n 280 || true
+
+echo
+echo "=== C. INSPECT EXISTING SESSION REGISTRY API ==="
+grep -nE -C 5 'listBrowserSessions|registerBrowserSession|unregisterBrowserSession|session|page|url' backend/extension/browser/browser_service.js | head -n 280 || true
+grep -nE -C 5 'listBrowserSessions|Expected exactly one|safeHost|callChatGPTLive|composer|deliveryVerified|send' backend/provider/chatgpt_prompt.js | head -n 260 || true
+
+echo
+echo "=== D. TEST THE EXISTING LIVE REGISTRY ==="
+echo "Use ONLY an existing status/diagnostic method exposed by the current Server or browser_service module. Do not import provider in a second Node process: it would not share the live in-memory registry."
+echo "If no safe status method exists, report that fact. Do not infer the current login from an earlier run."
+
+echo
+echo "=== E. SEND Q1 THROUGH NORMAL FRONTEND CHAT ROUTE ==="
+echo "Only send if the live registry proves exactly one current ChatGPT page and its URL is chatgpt.com, and the existing Server's normal /chat request schema is known from source."
+echo "Q1: ChatGPT Live 连通性测试 S2001-1。请只回复 LIVE-TEST-S2001-1，并确认你收到这条消息。"
+echo "Send Q1 exactly once via the existing normal /chat route so ai_core.js -> Prompt Master -> chatgpt_prompt.js -> current logged-in ChatGPT session is exercised."
+echo "Wait for the existing provider flow to complete. Record HTTP status, sanitized error/stack, whether the matching user message appeared in ChatGPT, and whether assistant reply was returned."
+echo "If Q1 delivery and reply are both verified, send Q2 exactly once:"
+echo "Q2: ChatGPT Live 连通性测试 S2001-2。请只回复 LIVE-TEST-S2001-2，并确认你收到这条消息。"
+echo "If Q2 delivery and reply are both verified, send Q3 exactly once:"
+echo "Q3: ChatGPT Live 连通性测试 S2001-3。请只回复 LIVE-TEST-S2001-3，并确认你收到这条消息。"
+echo "Never send later questions if the previous one is not fully verified. Never retry/resend any question."
+
+echo
+echo "=== F. SAFETY / EVIDENCE ==="
+echo "Do not print environment variables, cookies, tokens, passwords, authorization headers, or full private prompt/context."
+echo "Preserve complete stdout/stderr and exact exit code. Do not claim page delivery based only on HTTP 200; require explicit provider DOM confirmation or an existing trustworthy browser status signal."
+echo "Report Q1/Q2/Q3 individually as NOT SENT, SENT BUT DELIVERY UNVERIFIED, DELIVERY VERIFIED, or REPLY VERIFIED. Include exact log path and error location."
+echo "If existing app route cannot be safely invoked or current session cannot be confirmed, stop and report the precise blocker; do not substitute a direct second-process provider call."
