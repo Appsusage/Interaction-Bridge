@@ -1,0 +1,120 @@
+[command]
+set -Eeuo pipefail
+cd /home/runner/workspace/ai-agent
+TASK_DIR="bridge/shell/multi-task/ChatGPTLive_现有WebSocket入口检查"
+mkdir -p "$TASK_DIR"
+LOG="$TASK_DIR/S2002_runtime_check.log"
+exec > >(tee -a "$LOG") 2>&1
+
+echo "=== S2002 EXISTING CHATGPT LIVE WEBSOCKET ENTRYPOINT CHECK ==="
+date -Is
+echo "Read-only discovery only. Do not restart, stop, reload, navigate, create a browser/context, attach a browser stream, or send any message."
+
+echo
+echo "=== A. CURRENT SERVER / CHROMIUM PROCESS CHECK ==="
+ps -eo pid,lstart,etime,args | grep -E '[n]ode backend/server.js|[c]hrom(e|ium)' | tail -n 40 || true
+curl -sS --max-time 8 -o /dev/null -w 'HTTP /health: %{http_code}\n' http://127.0.0.1:3000/health || true
+
+echo
+echo "=== B. PROBE EXISTING /browser/live WEBSOCKET SESSION LIST (NO ATTACH) ==="
+node --input-type=module <<'NODE'
+import WebSocket from 'ws';
+const ws = new WebSocket('ws://127.0.0.1:3000/browser/live');
+let done = false;
+const finish = (code) => { if (done) return; done = true; try { ws.close(); } catch {} process.exitCode = code; };
+const timer = setTimeout(() => { console.log('WS_PROBE_TIMEOUT'); finish(2); }, 8000);
+ws.on('open', () => console.log('WS_CONNECTED'));
+ws.on('message', raw => {
+  let msg;
+  try { msg = JSON.parse(raw.toString()); } catch { return; }
+  if (msg.type === 'sessions') {
+    const safe = (msg.sessions || []).map(s => ({ sessionId: s.sessionId, url: s.url }));
+    console.log('SESSION_LIST=' + JSON.stringify(safe));
+    clearTimeout(timer);
+    finish(0);
+  } else if (msg.type === 'error') {
+    console.log('WS_ERROR=' + String(msg.message || '').slice(0,300));
+  }
+});
+ws.on('error', err => { console.log('WS_CONNECT_ERROR=' + String(err.message || err).slice(0,300)); clearTimeout(timer); finish(3); });
+NODE
+
+echo
+echo "=== C. PROVIDER MODULE RESOLUTION CHECK (NO PROVIDER CALL) ==="
+node --input-type=module <<'NODE'
+try {
+  await import('./backend/provider/chatgpt_prompt.js');
+  console.log('PROVIDER_IMPORT=OK');
+} catch (e) {
+  console.log('PROVIDER_IMPORT=FAILED');
+  console.log('PROVIDER_ERROR=' + String(e.stack || e).slice(0,1800));
+}
+NODE
+
+echo
+echo "=== D. OCR CAPABILITY CHECK (READ-ONLY) ==="
+printf 'tesseract='; command -v tesseract || true
+node --input-type=module <<'NODE'
+for (const p of ['tesseract.js','sharp','ws']) {
+  try { console.log(p + '=' + import.meta.resolve(p)); }
+  catch { console.log(p + '=NOT_INSTALLED'); }
+}
+NODE
+python - <<'PY'
+for name in ['pytesseract','PIL','cv2','easyocr']:
+    try:
+        mod=__import__(name)
+        print(name+'=AVAILABLE')
+    except Exception:
+        print(name+'=NOT_INSTALLED')
+PY
+
+echo
+echo "=== E. SOURCE-LEVEL WEBSOCKET CONTRACT ==="
+grep -nE -C 3 'pathname !== "/browser/live"|type: "sessions"|message.type === "attach"|user-focus-check|user-text|Input.insertText|Page.startScreencast|stream-replaced' backend/extension/browser/browser_live.js | head -n 240 || true
+grep -nE -C 3 'attachBrowserLive\(httpServer\)|startChatGPTLive\(\)' backend/server.js | tail -n 60 || true
+
+echo
+echo "=== F. RESULT ==="
+echo "This task MUST NOT send any ChatGPT message. Report whether the current session is listed, whether the provider module imports, and whether screenshot OCR is available."
+echo "Do not print environment variables, cookies, tokens, passwords, authorization headers, or page contents."
+echo "Preserve complete stdout/stderr and exact exit code. Log: $LOG"
+
+[streams]
+[stdout] === S2002 EXISTING CHATGPT LIVE WEBSOCKET ENTRYPOINT CHECK ===
+[stdout] 2026-12-04T07:17:58+00:00
+[stdout] Read-only discovery only. Do not restart, stop, reload, navigate, create a browser/context, attach a browser stream, or send any message.
+[stdout] 
+=== A. CURRENT SERVER / CHROMIUM PROCESS CHECK ===
+[stdout]     162 Fri Dec  4 06:52:35 2026       25:21 /nix/store/ihhzx0x87685b3y3yv8fgdcm840h3ppz-nodejs-24.22.3/bin/node backend/server.js
+    548 Fri Dec  4 06:52:53 2026       25:03 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,AvoidCorsURLLoaderRestartOnRedirect,Translate,AutoDeElevate,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --no-sandbox --no-sandbox --autoplay-policy=no-user-gesture-required --user-data-dir=/tmp/playwright_chromiumdev_profile-y5iuJM --remote-debugging-pipe --no-startup-window
+    555 Fri Dec  4 06:52:54 2026       25:03 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chrome_crashpad_handler --monitor-self --monitor-self-annotation=ptype=crashpad-handler --database=/home/runner/workspace/.config/chromium/Crash Reports --annotation=lsb-release=Ubuntu 24.04.4 LTS --annotation=plat=Linux --annotation=prod=Chrome_Linux --annotation=ver=155.0.8059.79 --initial-client-fd=7 --shared-client-connection
+    557 Fri Dec  4 06:52:54 2026       25:03 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chrome_crashpad_handler --no-periodic-tasks --monitor-self-annotation=ptype=crashpad-handler --database=/home/runner/workspace/.config/chromium/Crash Reports --annotation=lsb-release=Ubuntu 24.04.4 LTS --annotation=plat=Linux --annotation=prod=Chrome_Linux --annotation=ver=155.0.8059.79 --initial-client-fd=4 --shared-client-connection
+    560 Fri Dec  4 06:52:54 2026       25:03 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=zygote --no-zygote-sandbox --no-sandbox --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-y5iuJM --change-stack-guard-on-fork=enable
+    561 Fri Dec  4 06:52:54 2026       25:03 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=zygote --no-sandbox --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-y5iuJM --change-stack-guard-on-fork=enable
+    582 Fri Dec  4 06:52:54 2026       25:03 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --no-sandbox --disable-dev-shm-usage --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-y5iuJM --change-stack-guard-on-fork=enable --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,4453387433458221999,7273348864570352434,524288 --field-trial-handle=3,i,17950997367033296473,11023863314369308183,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,2906795721119425428,14149978814359657344,4 --trace-process-track-uuid=3190708989122997041
+    590 Fri Dec  4 06:52:54 2026       25:03 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=utility --utility-sub-type=storage.mojom.StorageService --lang=en-US --service-sandbox-type=utility --no-sandbox --disable-dev-shm-usage --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-y5iuJM --change-stack-guard-on-fork=enable --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,14427474123596887666,967714190677716865,524288 --field-trial-handle=3,i,17950997367033296473,11023863314369308183,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,2906795721119425428,14149978814359657344,4 --trace-process-track-uuid=3190708990060038890
+    624 Fri Dec  4 06:52:54 2026       25:03 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=renderer --top-chrome-webui --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-y5iuJM --change-stack-guard-on-fork=enable --no-sandbox --disable-dev-shm-usage --autoplay-policy=no-user-gesture-required --disable-back-forward-cache --disable-background-timer-throttling --disable-breakpad --force-color-profile=srgb --remote-debugging-pipe --allow-pre-commit-input --ozone-platform=x11 --lang=en-US --num-raster-threads=2 --enable-main-frame-before-activation --renderer-client-id=6 --launch-time-ticks=5268231783 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,13252040583483883916,16708740126635707331,1572864 --field-trial-handle=3,i,17950997367033296473,11023863314369308183,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,2906795721119425428,14149978814359657344,4 --trace-process-track-uuid=3190708991934122588
+    680 Fri Dec  4 06:52:54 2026       25:02 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=gpu-process --gpu-recent-crash-count=0 --no-sandbox --disable-dev-shm-usage --disable-breakpad --ozone-platform=x11 --enable-unsafe-swiftshader --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-y5iuJM --change-stack-guard-on-fork=enable --gpu-preferences=YAAAAAAAAAAgAAAEAAAAAAAAAAAAAGAASAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAwAAAAAAAAAAEAAAAAAAAACAAAAAAAAAAMAAAAAQAAAAAAAAAAAAAACAAAAAAAAAAIAAAAAAAAAA== --use-gl=angle --use-angle=swiftshader-webgl --shared-files --metrics-shmem-handle=4,i,4395614892023135721,5192889033769368208,262144 --field-trial-handle=3,i,17950997367033296473,11023863314369308183,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,2906795721119425428,14149978814359657344,4 --trace-process-track-uuid=3190708997556373682
+    711 Fri Dec  4 06:52:54 2026       25:02 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=utility --utility-sub-type=audio.mojom.AudioService --lang=en-US --service-sandbox-type=none --no-sandbox --disable-dev-shm-usage --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-y5iuJM --change-stack-guard-on-fork=enable --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,1933268182716796163,17118724723332979753,524288 --field-trial-handle=3,i,17950997367033296473,11023863314369308183,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,2906795721119425428,14149978814359657344,4 --trace-process-track-uuid=3190708999430457380
+   5418 Fri Dec  4 06:53:50 2026       24:06 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=renderer --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-y5iuJM --change-stack-guard-on-fork=enable --no-sandbox --disable-dev-shm-usage --autoplay-policy=no-user-gesture-required --disable-back-forward-cache --disable-background-timer-throttling --disable-breakpad --force-color-profile=srgb --remote-debugging-pipe --allow-pre-commit-input --ozone-platform=x11 --disable-gpu-compositing --lang=en-US --num-raster-threads=2 --enable-main-frame-before-activation --renderer-client-id=21 --launch-time-ticks=5324905474 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,12778312030049340143,3559500244112404183,1572864 --field-trial-handle=3,i,17950997367033296473,11023863314369308183,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,2906795721119425428,14149978814359657344,4 --trace-process-track-uuid=3190709005989750323
+   5504 Fri Dec  4 06:54:40 2026       23:16 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=renderer --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-y5iuJM --change-stack-guard-on-fork=enable --no-sandbox --disable-dev-shm-usage --autoplay-policy=no-user-gesture-required --disable-back-forward-cache --disable-background-timer-throttling --disable-breakpad --force-color-profile=srgb --remote-debugging-pipe --allow-pre-commit-input --ozone-platform=x11 --disable-gpu-compositing --lang=en-US --num-raster-threads=2 --enable-main-frame-before-activation --renderer-client-id=25 --launch-time-ticks=5374883438 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,9663721840644857811,10158874143112065646,1572864 --field-trial-handle=3,i,17950997367033296473,11023863314369308183,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,2906795721119425428,14149978814359657344,4 --trace-process-track-uuid=3190709009737917719
+   5995 Fri Dec  4 06:55:54 2026       22:03 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=utility --utility-sub-type=on_device_model.mojom.OnDeviceModelService --lang=en-US --service-sandbox-type=on_device_model_execution --no-sandbox --disable-dev-shm-usage --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-y5iuJM --change-stack-guard-on-fork=enable --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,1387745865554735982,3618184534055865813,524288 --field-trial-handle=3,i,17950997367033296473,11023863314369308183,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,2906795721119425428,14149978814359657344,4 --trace-process-track-uuid=3190709011612001417
+  35953 Fri Dec  4 07:17:10 2026       00:46 /repl/ctls/xaaviz84rjj4pm3k6rq1rvz5pja1a77q-chromium-unwrapped-155.0.8059.79/libexec/chromium/chromium --type=renderer --crashpad-handler-pid=0 --enable-crash-reporter=, --user-data-dir=/tmp/playwright_chromiumdev_profile-y5iuJM --change-stack-guard-on-fork=enable --no-sandbox --disable-dev-shm-usage --autoplay-policy=no-user-gesture-required --disable-back-forward-cache --disable-background-timer-throttling --disable-breakpad --force-color-profile=srgb --remote-debugging-pipe --allow-pre-commit-input --ozone-platform=x11 --disable-gpu-compositing --lang=en-US --num-raster-threads=2 --enable-main-frame-before-activation --renderer-client-id=81 --launch-time-ticks=6724752909 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,11621884655945137414,4095367005183351560,1572864 --field-trial-handle=3,i,17950997367033296473,11023863314369308183,262144 --enable-features=CDPScreenshotNewSurface,SingleAxisScrollContainers --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,2906795721119425428,14149978814359657344,4 --trace-process-track-uuid=3190709062212261263
+[stdout] HTTP /health: 200
+[stdout] 
+[stdout] === B. PROBE EXISTING /browser/live WEBSOCKET SESSION LIST (NO ATTACH) ===
+[stdout] WS_CONNECTED
+[stdout] SESSION_LIST=[{"sessionId":"1796367175846-12xvzsptpqmc","url":"https://chatgpt.com/"}]
+[stdout] 
+=== C. PROVIDER MODULE RESOLUTION CHECK (NO PROVIDER CALL) ===
+[stdout] PROVIDER_IMPORT=OK
+[stdout] 
+[stdout] === D. OCR CAPABILITY CHECK (READ-ONLY) ===
+tesseract=[stdout] tesseract.js=NOT_INSTALLED
+[stdout] sharp=NOT_INSTALLED
+[stdout] ws=file:///home/runner/workspace/ai-agent/node_modules/ws/wrapper.mjs
+[stdout] /bin/bash: line 62: python: command not found
+
+[exit code] 127
+Progress: Completed
