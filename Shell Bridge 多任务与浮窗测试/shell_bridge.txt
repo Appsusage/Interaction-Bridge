@@ -1,0 +1,20 @@
+set -Eeuo pipefail
+cd /home/runner/workspace/ai-agent
+TASK_DIR="bridge/shell/multi-task/Shell Bridge 多任务与浮窗测试"
+LOG="$TASK_DIR/S2004_full_page_preview.log"
+exec > >(tee -a "$LOG") 2>&1
+
+echo "=== S2004 EXPORT THE ALREADY-CAPTURED CHATGPT LIVE FRAME ==="
+date -Is
+if [ ! -s /tmp/S2003_chatgpt_preview.jpg ]; then
+  echo "BLOCKED: prior frame file no longer exists"
+  exit 4
+fi
+identify /tmp/S2003_chatgpt_preview.jpg
+magick /tmp/S2003_chatgpt_preview.jpg -resize 900x -quality 55 /tmp/S2004_chatgpt_preview.jpg
+echo "FULL_FRAME_DATA_URL_BEGIN"
+printf 'data:image/jpeg;base64,'
+base64 -w0 /tmp/S2004_chatgpt_preview.jpg
+echo
+echo "FULL_FRAME_DATA_URL_END"
+echo "Read-only image export only. No browser action or ChatGPT message sent."
