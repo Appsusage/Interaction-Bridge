@@ -1,0 +1,141 @@
+[command]
+set -Eeuo pipefail
+cd /home/runner/workspace/ai-agent
+TASK_DIR="bridge/shell/multi-task/ChatGPTLive_三问真实互动测试"
+mkdir -p "$TASK_DIR"
+LOG="$TASK_DIR/S2003_live_page_preview.log"
+exec > >(tee -a "$LOG") 2>&1
+
+echo "=== S2003 CHATGPT LIVE PAGE PREVIEW / FOCUS CHECK ==="
+date -Is
+echo "Do not send text, press Enter, navigate, reload, or create a browser/context. Attach only to the already-registered session and capture one current frame."
+
+node --input-type=module <<'NODE'
+import WebSocket from 'ws';
+import fs from 'node:fs/promises';
+
+const ws = new WebSocket('ws://127.0.0.1:3000/browser/live');
+let finished = false;
+let sessionId = '';
+let frame = '';
+let status = '';
+let focusResult = null;
+const timeout = setTimeout(() => finish(2, 'TIMEOUT'), 15000);
+
+function finish(code, label) {
+  if (finished) return;
+  finished = true;
+  clearTimeout(timeout);
+  console.log('RESULT=' + label);
+  try { ws.close(); } catch {}
+  process.exitCode = code;
+}
+ws.on('open', () => console.log('WS_CONNECTED'));
+ws.on('message', async raw => {
+  let msg;
+  try { msg = JSON.parse(raw.toString()); } catch { return; }
+
+  if (msg.type === 'sessions') {
+    const sessions = (msg.sessions || []).filter(s => {
+      try { return new URL(s.url).origin === 'https://chatgpt.com'; } catch { return false; }
+    });
+    console.log('CHATGPT_SESSION_COUNT=' + sessions.length);
+    if (sessions.length !== 1) return finish(3, 'EXPECTED_EXACTLY_ONE_CHATGPT_SESSION');
+    sessionId = sessions[0].sessionId;
+    console.log('CHATGPT_SESSION_URL=' + sessions[0].url);
+    ws.send(JSON.stringify({type:'attach', sessionId}));
+    return;
+  }
+
+  if (msg.type === 'status' && msg.state === 'streaming' && msg.sessionId === sessionId) {
+    status = 'streaming';
+    console.log('ATTACH_STATUS=streaming');
+    ws.send(JSON.stringify({type:'user-focus-check', sessionId}));
+    return;
+  }
+
+  if (msg.type === 'page-input-focus-result' && msg.sessionId === sessionId) {
+    focusResult = !!msg.focused;
+    console.log('COMPOSER_FOCUSED=' + focusResult);
+    return;
+  }
+
+  if (msg.type === 'frame' && msg.sessionId === sessionId && !frame) {
+    frame = msg.data || '';
+    if (!frame) return;
+    await fs.writeFile('/tmp/S2003_chatgpt_preview.jpg', Buffer.from(frame, 'base64'));
+    console.log('SCREENSHOT_SAVED=/tmp/S2003_chatgpt_preview.jpg');
+    console.log('SCREENSHOT_BYTES=' + (await fs.stat('/tmp/S2003_chatgpt_preview.jpg')).size);
+    finish(0, 'FRAME_CAPTURED_NO_MESSAGE_SENT');
+    return;
+  }
+
+  if (msg.type === 'error') {
+    console.log('BROWSER_LIVE_ERROR=' + String(msg.message || '').slice(0,400));
+    finish(4, 'BROWSER_LIVE_ERROR');
+  }
+});
+ws.on('error', e => finish(5, 'WS_ERROR:' + String(e.message || e).slice(0,300)));
+NODE
+
+echo
+echo "=== B. IMAGE CROPPING CAPABILITY ==="
+for tool in convert magick ffmpeg identify; do command -v "$tool" || true; done
+if [ -s /tmp/S2003_chatgpt_preview.jpg ]; then
+  if command -v convert >/dev/null 2>&1; then
+    convert /tmp/S2003_chatgpt_preview.jpg -gravity south -crop 100%x45%+0+0 +repage -quality 72 /tmp/S2003_chatgpt_preview_crop.jpg
+    echo "CROPPED_SCREENSHOT=/tmp/S2003_chatgpt_preview_crop.jpg"
+    echo "SCREENSHOT_DATA_URL_BEGIN"
+    printf 'data:image/jpeg;base64,'
+    base64 -w0 /tmp/S2003_chatgpt_preview_crop.jpg
+    echo
+    echo "SCREENSHOT_DATA_URL_END"
+  else
+    echo "SCREENSHOT_DATA_URL_BEGIN"
+    printf 'data:image/jpeg;base64,'
+    base64 -w0 /tmp/S2003_chatgpt_preview.jpg
+    echo
+    echo "SCREENSHOT_DATA_URL_END"
+  fi
+else
+  echo "NO_SCREENSHOT_CAPTURED"
+fi
+
+echo
+echo "=== C. FINAL SAFETY ==="
+echo "No ChatGPT message was sent. No Enter key was pressed. No page navigation or reload occurred."
+echo "The temporary WebSocket stream was closed after capturing one frame; the browser session itself remains open."
+echo "Log: $LOG"
+
+[streams]
+[stdout] === S2003 CHATGPT LIVE PAGE PREVIEW / FOCUS CHECK ===
+2026-12-04T07:22:27+00:00
+Do not send text, press Enter, navigate, reload, or create a browser/context. Attach only to the already-registered session and capture one current frame.
+[stdout] WS_CONNECTED
+[stdout] CHATGPT_SESSION_COUNT=1
+CHATGPT_SESSION_URL=https://chatgpt.com/
+[stdout] ATTACH_STATUS=streaming
+[stdout] COMPOSER_FOCUSED=true
+[stdout] SCREENSHOT_SAVED=/tmp/S2003_chatgpt_preview.jpg
+SCREENSHOT_BYTES=22027
+RESULT=FRAME_CAPTURED_NO_MESSAGE_SENT
+[stdout] 
+[stdout] === B. IMAGE CROPPING CAPABILITY ===
+[stdout] /nix/store/mr6icg6vn3qd8qvvkzzhrh5khq08bwri-replit-runtime-path/bin/convert
+[stdout] /nix/store/mr6icg6vn3qd8qvvkzzhrh5khq08bwri-replit-runtime-path/bin/magick
+[stdout] /nix/store/mr6icg6vn3qd8qvvkzzhrh5khq08bwri-replit-runtime-path/bin/ffmpeg
+[stdout] /nix/store/mr6icg6vn3qd8qvvkzzhrh5khq08bwri-replit-runtime-path/bin/identify
+[stdout] WARNING: The convert command is deprecated in IMv7, use "magick" instead of "convert" or "magick convert"
+
+[stdout] CROPPED_SCREENSHOT=/tmp/S2003_chatgpt_preview_crop.jpg
+SCREENSHOT_DATA_URL_BEGIN
+[stdout] data:image/jpeg;base64,[stdout] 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[stdout] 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
+SCREENSHOT_DATA_URL_END
+
+=== C. FINAL SAFETY ===
+[stdout] No ChatGPT message was sent. No Enter key was pressed. No page navigation or reload occurred.
+The temporary WebSocket stream was closed after capturing one frame; the browser session itself remains open.
+Log: bridge/shell/multi-task/ChatGPTLive_三问真实互动测试/S2003_live_page_preview.log
+
+[exit code] 0
+Progress: Completed
